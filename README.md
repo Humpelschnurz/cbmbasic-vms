@@ -31,7 +31,7 @@ ASCII mode. It contains all sources and checks that it arrived complete.
 
 In [src](src): `demo.bas` (tour of the commands), `mandel.bas` (Mandelbrot
 set), `address.bas` (relative file), `screen.bas` (screen memory and `SYS`),
-`jingle.bas` and `silent.bas` (SID sound).
+`jingle.bas`, `silent.bas` and `frogs.bas` (SID sound).
 
 ## Development
 

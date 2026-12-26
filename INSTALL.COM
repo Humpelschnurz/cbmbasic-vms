@@ -2,8 +2,8 @@ $! INSTALL.COM - CBM BASIC V1.5 for VMS: create the sources and build
 $! Copyright (c) 2026 Humpelschnurz, MIT License, see LICENSE.TXT
 $!   @INSTALL [VAXC|DECC|GNUC]
 $ ON WARNING THEN GOTO INST_ABBRUCH
-$ Z_SOLL = 008857
-$ C_SOLL = 217197
+$ Z_SOLL = 008926
+$ C_SOLL = 219635
 $!
 $! First check that this file arrived complete
 $ WRITE SYS$OUTPUT "Checking INSTALL.COM ..."
@@ -113,8 +113,8 @@ WHAT IS THERE
 SOUND: BANK 15 AND THE SID
   BANK 15 and POKE 55808 to 55832 write to the registers of a SID 6581
   as on the CBM 500/600/700. The terminal program SIDTERM, which is
-  distributed separately, plays the sound on the PC. JINGLE.BAS and
-  SILENT.BAS are examples.
+  distributed separately, plays the sound on the PC. JINGLE.BAS,
+  SILENT.BAS and FROGS.BAS are examples.
 
   There is nothing to set up. Before the first sound BASIC asks the
   terminal for its type and sends sound data only if SIDTERM answers.
@@ -285,6 +285,7 @@ EXAMPLES
   ADDRESS.BAS  Addresses in a relative file
   JINGLE.BAS   Jingle Bells in three voices, with lyrics
   SILENT.BAS   Silent Night for the SID
+  FROGS.BAS    Tin Frogs, an original piece for three plucked voices
   SCREEN.BAS   Ball in screen memory, keyboard and SYS
 
 SOURCES (comments are in German)
@@ -520,6 +521,7 @@ BEISPIELE
   ADDRESS.BAS  Adressen in einer relativen Datei
   JINGLE.BAS   Jingle Bells, dreistimmig, mit Text
   SILENT.BAS   Stille Nacht fuer den SID
+  FROGS.BAS    Tin Frogs, eigenes Stueck, drei gezupfte Stimmen
   SCREEN.BAS   Ball im Schirmspeicher, Tastatur und SYS
 
 QUELLEN
@@ -8667,6 +8669,73 @@ $ DECK/DOLLARS="$$ENDE$$"
 920 DATA "SLEIGH!",1,67,8
 930 DATA "END"
 $$ENDE$$
+$ WRITE SYS$OUTPUT "FROGS.BAS"
+$ CREATE FROGS.BAS
+$ DECK/DOLLARS="$$ENDE$$"
+10 REM TIN FROGS - AN ORIGINAL PIECE FOR 3 PLUCKED VOICES
+20 REM PLAYS ON THE TERMINAL SIDTERM, OTHERWISE SEE SID.TXT
+30 S=55808:TA=8:REM TA = JIFFIES PER STEP, 8 STEPS PER BAR
+40 DIM L(84),H(84),B(6,7),C(17),M(17,7)
+50 FOR N=36 TO 84:F=INT(440*2^((N-69)/12)*16.777216+.5)
+60 H(N)=INT(F/256):L(N)=F-256*H(N):NEXT
+70 REM PER CHORD: 8 STEPS, NOTES BELOW 55 ARE BASS, OTHERS ARE CHORD
+80 FOR A=1 TO 6:FOR K=0 TO 7:READ B(A,K):NEXT K,A
+90 FOR A=1 TO 17:READ C(A):FOR K=0 TO 7:READ M(A,K):NEXT K,A
+100 BANK 15:FOR I=0 TO 24:POKE S+I,0:NEXT
+110 POKE S+3,3:POKE S+5,7:POKE S+6,5:REM MELODY: NARROW PULSE
+120 POKE S+12,8:POKE S+13,5:REM BASS: SAWTOOTH
+130 POKE S+17,8:POKE S+19,5:POKE S+20,4:REM CHORD: SQUARE, SHORT
+140 POKE S+24,15
+150 PRINT CHR$(147);"*** TIN FROGS ***":PRINT
+160 T=TI
+170 READ A:IF A=0 THEN 300
+180 PRINT "HOP ";
+190 FOR K=0 TO 7
+200 N=M(A,K):IF N THEN POKE S,L(N):POKE S+1,H(N):POKE S+4,65
+210 N=B(C(A),K):IF N>54 THEN 230
+220 POKE S+7,L(N):POKE S+8,H(N):POKE S+11,33:GOTO 240
+230 POKE S+14,L(N):POKE S+15,H(N):POKE S+18,65
+240 T=T+TA
+250 IF TI<T-2 THEN 250
+260 POKE S+4,64:POKE S+11,32:POKE S+18,64
+270 IF TI<T THEN 270
+280 NEXT K
+290 GOTO 170
+300 T=TI+40
+310 IF TI<T THEN 310
+320 POKE S+24,0:BANK 0
+330 PRINT:PRINT:PRINT "SPLASH!"
+340 END
+500 REM CHORDS G, BM, C, AM, EM, D
+510 DATA 43,59,62,50,59,62,43,62
+520 DATA 47,62,66,54,62,66,47,66
+530 DATA 48,60,64,43,60,64,48,64
+540 DATA 45,60,64,52,60,64,45,64
+550 DATA 40,59,64,47,59,64,52,64
+560 DATA 38,57,66,45,57,66,50,66
+600 REM BARS 1 TO 9: CHORD, THEN 8 STEPS, 0 = NO NEW NOTE
+610 DATA 1,79,0,74,71,0,74,67,0
+620 DATA 2,78,0,74,71,0,66,69,0
+630 DATA 3,76,0,72,67,0,72,79,76
+640 DATA 4,74,72,0,69,0,0,64,0
+650 DATA 1,67,0,71,74,0,79,78,0
+660 DATA 5,76,0,71,79,0,76,71,0
+670 DATA 3,72,0,76,74,0,72,69,0
+680 DATA 6,71,69,0,66,0,62,66,69
+690 DATA 1,74,71,0,67,0,0,79,0
+700 REM BARS 10 TO 17: MIDDLE PART
+710 DATA 5,64,67,71,0,76,0,74,71
+720 DATA 3,67,0,64,67,72,0,71,0
+730 DATA 1,62,67,71,0,74,0,71,67
+740 DATA 6,69,0,66,69,74,0,0,0
+750 DATA 5,64,67,71,0,76,0,78,79
+760 DATA 4,76,0,72,69,0,72,76,0
+770 DATA 6,74,0,78,81,0,78,74,0
+780 DATA 6,72,0,69,66,0,0,62,0
+800 REM ORDER OF THE BARS, 0 = END
+810 DATA 1,2,3,4,5,6,7,8, 1,2,3,4,5,6,7,9
+820 DATA 10,11,12,13,14,15,16,17, 1,2,3,4,5,6,7,9, 0
+$$ENDE$$
 $ WRITE SYS$OUTPUT "SID.TXT"
 $ CREATE SID.TXT
 $ DECK/DOLLARS="$$ENDE$$"
@@ -8675,7 +8744,7 @@ SID.TXT - Sound of the SID 6581 on a terminal or a serial line
 A German version of this file is in SID_D.TXT.
 
 IN BASIC
-  JINGLE.BAS and SILENT.BAS are ready-made examples.
+  JINGLE.BAS, SILENT.BAS and FROGS.BAS are ready-made examples.
   BANK 15                  switches PEEK, POKE and WAIT to the I/O area
                            of the CBM 500/600/700
   POKE 55808+R,V           writes V to SID register R (0 to 24)
@@ -8767,7 +8836,7 @@ SID_D.TXT - Toene des SID 6581 ueber eine serielle Leitung
 ==========================================================
 
 IM BASIC
-  JINGLE.BAS und SILENT.BAS sind fertige Beispiele.
+  JINGLE.BAS, SILENT.BAS und FROGS.BAS sind fertige Beispiele.
   BANK 15                  schaltet PEEK, POKE und WAIT auf den Ein- und
                            Ausgabebereich der CBM 500/600/700
   POKE 55808+R,W           schreibt W in das SID-Register R (0 bis 24)

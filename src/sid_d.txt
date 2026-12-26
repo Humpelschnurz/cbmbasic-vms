@@ -2,7 +2,7 @@ SID_D.TXT - Toene des SID 6581 ueber eine serielle Leitung
 ==========================================================
 
 IM BASIC
-  JINGLE.BAS und SILENT.BAS sind fertige Beispiele.
+  JINGLE.BAS, SILENT.BAS und FROGS.BAS sind fertige Beispiele.
   BANK 15                  schaltet PEEK, POKE und WAIT auf den Ein- und
                            Ausgabebereich der CBM 500/600/700
   POKE 55808+R,W           schreibt W in das SID-Register R (0 bis 24)

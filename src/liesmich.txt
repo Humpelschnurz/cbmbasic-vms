@@ -213,6 +213,7 @@ BEISPIELE
   ADDRESS.BAS  Adressen in einer relativen Datei
   JINGLE.BAS   Jingle Bells, dreistimmig, mit Text
   SILENT.BAS   Stille Nacht fuer den SID
+  FROGS.BAS    Tin Frogs, eigenes Stueck, drei gezupfte Stimmen
   SCREEN.BAS   Ball im Schirmspeicher, Tastatur und SYS
 
 QUELLEN

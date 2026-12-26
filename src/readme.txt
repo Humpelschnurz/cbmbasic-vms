@@ -54,8 +54,8 @@ WHAT IS THERE
 SOUND: BANK 15 AND THE SID
   BANK 15 and POKE 55808 to 55832 write to the registers of a SID 6581
   as on the CBM 500/600/700. The terminal program SIDTERM, which is
-  distributed separately, plays the sound on the PC. JINGLE.BAS and
-  SILENT.BAS are examples.
+  distributed separately, plays the sound on the PC. JINGLE.BAS,
+  SILENT.BAS and FROGS.BAS are examples.
 
   There is nothing to set up. Before the first sound BASIC asks the
   terminal for its type and sends sound data only if SIDTERM answers.
@@ -226,6 +226,7 @@ EXAMPLES
   ADDRESS.BAS  Addresses in a relative file
   JINGLE.BAS   Jingle Bells in three voices, with lyrics
   SILENT.BAS   Silent Night for the SID
+  FROGS.BAS    Tin Frogs, an original piece for three plucked voices
   SCREEN.BAS   Ball in screen memory, keyboard and SYS
 
 SOURCES (comments are in German)

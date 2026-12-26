@@ -3,7 +3,7 @@ SID.TXT - Sound of the SID 6581 on a terminal or a serial line
 A German version of this file is in SID_D.TXT.
 
 IN BASIC
-  JINGLE.BAS and SILENT.BAS are ready-made examples.
+  JINGLE.BAS, SILENT.BAS and FROGS.BAS are ready-made examples.
   BANK 15                  switches PEEK, POKE and WAIT to the I/O area
                            of the CBM 500/600/700
   POKE 55808+R,V           writes V to SID register R (0 to 24)
