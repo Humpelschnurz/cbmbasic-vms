@@ -226,7 +226,7 @@ EXAMPLES
   ADDRESS.BAS  Addresses in a relative file
   JINGLE.BAS   Jingle Bells in three voices, with lyrics
   SILENT.BAS   Silent Night for the SID
-  FROGS.BAS    Tin Frogs, an original piece for three plucked voices
+  FROGS.BAS    Tin Frogs, an original piece with beat and drum solos
   SCREEN.BAS   Ball in screen memory, keyboard and SYS
 
 SOURCES (comments are in German)
