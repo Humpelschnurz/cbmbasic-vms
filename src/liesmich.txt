@@ -1,0 +1,231 @@
+CBM BASIC 4.0 fuer VMS - V1.5
+=============================
+Englische Fassung: README.TXT
+
+Interpreter in C fuer VAX (VAX C oder DEC C) und spaeter AXP (DEC C).
+Neu geschrieben, kein uebersetztes 6502-ROM.
+
+Copyright (c) 2026 Humpelschnurz. Freie Software unter der MIT-Lizenz,
+siehe LICENSE.TXT.
+
+INSTALLATION
+  1. INSTALL.COM als Textdatei in ein leeres Verzeichnis auf der VAX
+     uebertragen, am besten mit FTP im ASCII-Modus. Beim Einfuegen ins
+     Terminalfenster gehen leicht Zeichen verloren.
+  2. $ @INSTALL        prueft sich selbst auf Vollstaendigkeit, legt die
+                       Quellen an und ruft BUILD.COM auf
+  3. $ RUN CBMBASIC
+
+  DEC C braucht unter VMS 5.5-2 zusaetzlich das Kit AACRT060 (DECC$SHR).
+  Noetig ist ein C-Compiler: VAX C oder DEC C. GNU C ist in BUILD.COM
+  vorbereitet, aber ungetestet.
+  Spaeter genuegt @BUILD. Mit @BUILD VAXC, DECC oder GNUC laesst sich
+  der Compiler vorgeben.
+
+  Mit Dateiname starten (laedt DEMO.BAS und fuehrt es aus):
+     $ CBMBASIC :== $dev:[verz]CBMBASIC.EXE
+     $ CBMBASIC DEMO
+
+VORHANDEN
+  Befehle     PRINT ? INPUT LET IF/THEN GOTO GO TO GOSUB RETURN ON
+              FOR/TO/STEP NEXT READ DATA RESTORE DIM REM END STOP
+              RUN LIST NEW CLR CONT LOAD SAVE DLOAD DSAVE
+              GET DEF FN DIRECTORY CATALOG
+              OPEN CLOSE PRINT# INPUT# GET#
+              SCRATCH RENAME COPY CONCAT VERIFY CMD
+              DOPEN DCLOSE APPEND RECORD
+              PEEK POKE WAIT SYS USR HEADER COLLECT BACKUP (nachgebildet,
+              siehe unten)
+  Funktionen  ABS ASC ATN CHR$ COS EXP INT LEFT$ LEN LOG MID$ POS
+              RIGHT$ FRE RND SGN SIN SQR STR$ TAN VAL, TAB( SPC(
+  Operatoren  + - * / ^ = < > AND OR NOT
+  Variablen   A, A%, A$ und Felder; zwei Zeichen des Namens zaehlen
+  Uhr         TI zaehlt 1/60 Sekunden seit dem Start, TI$ ist HHMMSS.
+              Stellen mit TI$="000000"
+  Status      ST ist nach INPUT# und GET# 64, wenn das Dateiende
+              erreicht ist, sonst 0. DS und DS$ zeigen das Ergebnis des letzten
+              Diskettenbefehls
+
+  Damit sind alle Schluesselwoerter von BASIC 4.0 vorhanden.
+
+BILDSCHIRMEDITOR
+  Wie beim CBM liest RETURN die Zeile, auf der der Cursor steht. Also ein
+  Programm mit LIST zeigen, in eine Zeile fahren, aendern, RETURN. Mit
+  Cursor abwaerts verlaesst man die Liste. INPUT arbeitet genauso.
+  Pfeiltasten      bewegen den Cursor
+  Loeschtaste      loescht nach links (PC: Ruecktaste)
+  Insert Here      fuegt ein Leerzeichen ein (PC: Einfg)
+  Remove           loescht unter dem Cursor (PC: Entf)
+  Find             linke obere Ecke (PC: Pos1)
+  CTRL/U           leert die Zeile
+  Die erste Pfeiltaste zeichnet das Terminal neu, danach benutzt BASIC
+  die oberen 25 Zeilen wie bei POKE in den Schirm. Anders als beim CBM
+  8032 darf eine Zeile laenger als 80 Zeichen sein, und Pfeiltasten
+  bewegen den Cursor auch innerhalb von Anfuehrungszeichen.
+
+SPEICHER: PEEK, POKE, WAIT
+  Es gibt 64 KB nachgebildeten Speicher wie in einem CBM 8032. POKE
+  aendert nie etwas am VMS-Prozess.
+  32768-34767  Schirm, 25 Zeilen zu 80 Zeichen in Bildschirmcodes. PRINT
+               und POKE wirken auf denselben Schirm. Beim ersten POKE in
+               den Schirm wird das Terminal einmal neu gezeichnet, danach
+               rollen nur noch die oberen 25 Zeilen. Hat das Terminal 24
+               Zeilen, fehlt die unterste; besser ist
+               $ SET TERMINAL/PAGE=25 oder mehr bei passendem Fenster.
+               Grafikzeichen erscheinen als VT100-Linien oder aehnliche
+               Zeichen.
+  59468        12 Grafik, 14 Kleinschrift, auch CHR$(142) und CHR$(14).
+               Das wirkt auf Zeichen, die mit POKE entstanden sind; PRINT
+               zeigt Texte immer so, wie sie im Programm stehen.
+  141-143      Uhr in 1/60 Sekunden
+  151          gedrueckte Taste, sonst 255. Ein Terminal meldet kein
+               Loslassen, deshalb gilt sie eine Zehntelsekunde.
+  158, 623-632 Tastaturpuffer. POKE 623,13:POKE 158,1 drueckt RETURN: im
+               Direktmodus wird die Zeile gelesen, auf der der Cursor
+               steht, wie beim CBM.
+  198, 216     Spalte und Zeile des Cursors, 159 RVS
+  40-47, 54-55 Zeiger auf Programm und Variablen, laufende Zeile (nur
+               lesen; 44 bis 47 sind geschaetzt)
+  1025-        Programmtext mit Token wie im Original. Ein POKE dorthin
+               aendert das Programm nicht.
+  59456        Bit 5 wechselt bei jedem Lesen (Strahlruecklauf)
+  59464, 59466, 59467   Ton: beim Einsetzen klingelt das Terminal einmal
+  50003        160, Kennung von BASIC 4. Das uebrige ROM liefert 170.
+  WAIT laesst sich mit CTRL/C abbrechen.
+
+MASCHINENSPRACHE: SYS, USR
+  SYS und USR fuehren 6502-Programme aus, die mit POKE im Speicher
+  abgelegt wurden, mit allen dokumentierten Befehlen des 6502. Ein BRK
+  zeigt die Register und kehrt zu READY zurueck, den Monitor gibt es
+  nicht. USR springt ueber die Adresse in 1 und 2, das Argument und das
+  Ergebnis stehen im Gleitkommaregister ab 94.
+  Das ROM ist nicht dabei. Nachgebildet sind diese Aufrufe:
+     $FFD2 $F266 Zeichen ausgeben    $FFCF Zeichen einer Eingabezeile
+     $FFE4 Taste holen               $FFE1 STOP abfragen
+     $FFCC $FFE7 $FFEA               $BB1D Text bei A/Y ausgeben
+     $BADF neue Zeile                $D531 Leerzeichen
+     $C92D FAC nach 17/18            $C2EA FAC nach 97/98
+     $C4BC A/Y nach FAC              $FD16 Neustart (SYS 64790)
+  Andere ROM-Adressen melden ihre Nummer und ?NOT IMPLEMENTED ERROR.
+  Unterbrechungen (IRQ ueber 144/145) laufen nicht. Parameter hinter der
+  Adresse, etwa SYS 826,5, gehen nicht.
+
+TOENE: BANK 15 UND DER SID
+  BANK 15 und POKE 55808 bis 55832 schreiben in die Register eines SID
+  6581 wie bei den CBM 500/600/700. Das Terminalprogramm SIDTERM, das es
+  getrennt gibt, spielt den Ton auf dem PC. BASIC fragt das Terminal vor
+  dem ersten Ton nach seinem Typ und erkennt SIDTERM an der Antwort,
+  einzustellen ist nichts. Andere Terminals bekommen keine Tondaten.
+  Bleibt SIDTERM stumm, etwa weil es als VT100 gestartet ist, hilft
+  $ DEFINE CBM$SID_TERM JA vor RUN CBMBASIC. Mit NEIN kommt nie Ton.
+  Als lesbarer Text gehen die Werte an das Ziel des
+  logischen Namens CBM$SID, etwa TXA1: oder SID.LOG. Alles Weitere steht
+  in SID_D.TXT. BANK als Variablenname, etwa BANK=5, geht weiterhin.
+
+DISKETTE: HEADER, COLLECT, BACKUP
+  Diese drei Befehle fassen keine Datei an. HEADER verhaelt sich wie bei
+  einer Diskette mit Schreibschutz (?BAD DISK ERROR, DS = 26), COLLECT
+  meldet 0, OK, BACKUP meldet 74, DRIVE NOT READY. Laufwerk 1 gibt es
+  nicht.
+
+DATEIEN
+  OPEN 1,8,2,"NAME,S,W"    schreiben (,A = anhaengen)
+  PRINT#1,A$
+  CLOSE 1
+  OPEN 1,8,2,"NAME,S,R"    lesen
+  INPUT#1,A$ : IF ST=64 THEN Dateiende erreicht
+  Dasselbe mit den Befehlen von BASIC 4.0:
+  DOPEN#1,"NAME",W         schreiben, ohne W lesen
+  APPEND#1,"NAME"          anhaengen
+  DCLOSE#1                 schliessen, ohne Nummer alle
+  Ohne Dateityp heisst die Datei NAME.SEQ. Es sind lesbare Textdateien.
+  Schreiben legt unter VMS eine neue Version an, statt mit 63, FILE
+  EXISTS abzubrechen. RUN, CLR, NEW und das Aendern einer Programmzeile
+  schliessen alle Dateien.
+  Fehlt eine Datei, laeuft das Programm wie beim Original weiter: Der
+  Fehler steht in DS und DS$ (62, FILE NOT FOUND).
+
+  Geraete: 0 Tastatur, 3 Bildschirm, 4 und 5 Drucker, 1, 2 und 8 bis 15
+  Dateien.
+
+  Drucker: OPEN 4,4:CMD 4:LIST und danach PRINT#4:CLOSE 4 schreibt nach
+  CBMPRINT.LIS. Zeigt der logische Name CBM$PRINTER auf ein Geraet oder
+  eine Warteschlange, geht die Ausgabe dorthin.
+
+RELATIVE DATEIEN
+  DOPEN#1,"ADDRESS",L60    anlegen oder oeffnen, Satzlaenge 1 bis 254
+  RECORD#1,(N)             Satz N ansteuern, auch RECORD#1,(N),Byte
+  PRINT#1,A$ : INPUT#1,A$  Satz schreiben und lesen
+  Fehlt der Satz, steht 50, RECORD NOT PRESENT in DS$; PRINT# legt ihn
+  dann an. Die Datei heisst NAME.REL. Beispiel: ADDRESS.BAS
+
+BEFEHLSKANAL
+  OPEN 15,8,15 : PRINT#15,"S0:NAME" : INPUT#15,A,B$,C,D
+  Bekannt sind S (loeschen), R (umbenennen), C (kopieren), P (Satz
+  ansteuern), I, V und UJ. N (formatieren) und D (duplizieren) melden
+  immer 26, WRITE PROTECT ON. Direktzugriffe (U1, U2, B-, M-) fehlen.
+
+LOESCHEN UND UMBENENNEN
+  SCRATCH"NAME"            loescht die Datei mit ALLEN Versionen
+  SCRATCH"NAME.SEQ;2"      loescht nur Version 2
+  SCRATCH"A*"              * und ? sind erlaubt
+  RENAME"ALT" TO "NEU"     benennt alle Versionen um, ohne Platzhalter
+  Im Direktmodus zeigt SCRATCH erst die betroffenen Dateien und fragt
+  ARE YOU SURE?; nur Y loescht. In einem Programm loescht es wie beim
+  CBM ohne Rueckfrage. Geloeschte Dateien sind weg.
+  Ohne Dateityp sucht BASIC nach .BAS und .SEQ. Passt der Name auf
+  beides, passiert nichts (64, FILE TYPE MISMATCH); dann den Typ angeben.
+  Verzeichnisse (.DIR) werden nie geloescht.
+
+KOPIEREN
+  COPY"A" TO "B"           nur Textdateien, nicht .EXE, .OBJ, .OLB
+  CONCAT"A" TO "B"         haengt A an B an
+
+VERHALTEN
+  - GET holt eine Taste, ohne zu warten; ohne Taste ist A$ leer. RETURN
+    liefert CHR$(13). Kleinbuchstaben kommen klein an. Pfeiltasten
+    liefern die Cursorcodes 145, 17, 29 und 157, die Loeschtaste 20.
+  - DIRECTORY zeigt alle *.BAS und *.SEQ im aktuellen Verzeichnis,
+    Groesse in VMS-Bloecken zu 512 Byte. Mit Muster: DIRECTORY"M*",
+    DIRECTORY"*.*" oder DIRECTORY"DISK:[DIR]*". D0, D1 und ON U8 werden
+    ueberlesen.
+  - Waehrend ein Programm laeuft, ist der Cursor ausgeblendet. Bei
+    INPUT, READY, Fehlern und CTRL/C erscheint er wieder. Bleibt er nach
+    CTRL/Y weg, holt ihn RUN CBMBASIC und BYE zurueck.
+  - CTRL/C ist die STOP-Taste, danach geht CONT.
+  - BYE, EXIT oder CTRL/Z beendet den Interpreter (Erweiterung).
+  - Kleinschreibung ist erlaubt, ausserhalb von Texten, REM und DATA
+    wird sie in Grossschreibung gewandelt.
+  - Leere Eingabe bei INPUT beendet das Programm, wie auf dem PET.
+    CONT stellt die Frage noch einmal.
+  - Programme liegen als lesbarer Text in name.BAS. DSAVE legt unter
+    VMS eine neue Version an.
+  - LOAD aus einem Programm startet das neue Programm und behaelt die
+    Variablen, wie beim CBM.
+  - Zahlen haben wie im Original 32 Bit Mantisse und reichen bis
+    1.7E+38. VAX und AXP rechnen dadurch gleich.
+  - CHR$(147), 19, 17, 145, 29, 157, 18, 146 und 20 werden auf dem
+    Terminal in VT100-Folgen umgesetzt. RETURN schaltet RVS aus.
+
+BEISPIELE
+  DEMO.BAS     Querschnitt durch die Befehle
+  MANDEL.BAS   Mandelbrot-Menge mit Zeitmessung
+  ADDRESS.BAS  Adressen in einer relativen Datei
+  JINGLE.BAS   Jingle Bells, dreistimmig, mit Text
+  SILENT.BAS   Stille Nacht fuer den SID
+  SCREEN.BAS   Ball im Schirmspeicher, Tastatur und SYS
+
+QUELLEN
+  BAS.H        gemeinsame Definitionen
+  BASMAIN.C    Direktmodus, Fehlermeldungen
+  BASIO.C      Ein-/Ausgabe, alles Systemabhaengige
+  BASTOK.C     Token, LIST, Programmspeicher
+  BASNUM.C     Gleitkomma, Zahlenformat
+  BASVAR.C     Variablen, Felder
+  BASEXPR.C    Ausdruecke
+  BASEXEC.C    Befehle
+  BASDIR.C     DIRECTORY, SCRATCH, RENAME, COPY, DS$, Befehlskanal
+  BASFILE.C    Dateien, relative Dateien, CMD, ST
+  BASMEM.C     Speicher, Schirmspeicher, PEEK, POKE, WAIT
+  BASCPU.C     6502 fuer SYS und USR
+  BASSID.C     BANK 15, SID-Register, CBM$SID

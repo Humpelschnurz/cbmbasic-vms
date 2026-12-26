@@ -1,0 +1,8 @@
+# built programs and generated files
+/src/cbmbasic
+/src/cbmvms
+/src/install.com
+*.o
+*.obj
+*.exe
+__pycache__/

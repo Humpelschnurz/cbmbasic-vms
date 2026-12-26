@@ -1,0 +1,62 @@
+# CBM BASIC 4.0 for VMS
+
+A Commodore BASIC 4.0 interpreter for VMS on VAX, written in C from scratch.
+It contains no translated 6502 ROM code. Current version: 1.5.
+
+- All keywords of BASIC 4.0, plus `BANK` from the CBM 500/600/700
+- Screen editor as on the CBM: move up to a line, change it, press RETURN
+- 64 KB of emulated memory with screen memory for `PEEK` and `POKE`, and a
+  6502 for `SYS` and `USR`
+- Sequential and relative files, `DIRECTORY`, `DS$`
+- SID 6581 sound through the terminal program SIDTERM (distributed separately)
+
+Built and run on a VAX 4000 with VMS 5.5-2H4 and DEC C. VAX C, GNU C and
+Alpha are prepared but have not been tested.
+
+## Installation
+
+You need a C compiler on the VMS side. Copy the single file
+[INSTALL.COM](INSTALL.COM) to an empty directory there, preferably with FTP in
+ASCII mode. It contains all sources and checks that it arrived complete.
+
+    $ @INSTALL
+    $ RUN CBMBASIC
+
+## Manuals
+
+- English: [src/readme.txt](src/readme.txt), sound: [src/sid.txt](src/sid.txt)
+- Deutsch: [src/liesmich.txt](src/liesmich.txt), Ton: [src/sid_d.txt](src/sid_d.txt)
+
+## Examples
+
+In [src](src): `demo.bas` (tour of the commands), `mandel.bas` (Mandelbrot
+set), `address.bas` (relative file), `screen.bas` (screen memory and `SYS`),
+`jingle.bas` and `silent.bas` (SID sound).
+
+## Development
+
+The interpreter also builds on Linux, which is how it is tested. Comments in
+the sources are in German.
+
+    cd src
+    make
+    python3 tests/run.py ./cbmbasic
+
+The VMS code path is tested against small stand-ins for the VMS routines. The
+screen editor test runs on that build and needs pyte:
+
+    gcc -w -DVMS -Itests/vmsstub -o cbmvms bas*.c tests/vmsstub/stub.c -lm
+    python3 tests/editor.py ./cbmvms 1
+
+After changing a source file, run `python3 mkinstall.py` in `src` and copy
+`install.com` to `INSTALL.COM` in the top directory.
+
+## Auf Deutsch
+
+Ein Interpreter für Commodore BASIC 4.0 unter VMS auf der VAX. `INSTALL.COM`
+auf die VAX kopieren und mit `@INSTALL` starten, alles Weitere steht in
+[src/liesmich.txt](src/liesmich.txt).
+
+## License
+
+MIT, see [LICENSE](LICENSE). Copyright (c) 2026 Humpelschnurz.

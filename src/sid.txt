@@ -1,0 +1,89 @@
+SID.TXT - Sound of the SID 6581 on a terminal or a serial line
+==============================================================
+A German version of this file is in SID_D.TXT.
+
+IN BASIC
+  JINGLE.BAS and SILENT.BAS are ready-made examples.
+  BANK 15                  switches PEEK, POKE and WAIT to the I/O area
+                           of the CBM 500/600/700
+  POKE 55808+R,V           writes V to SID register R (0 to 24)
+  BANK 0                   back to the memory of the CBM 8032
+
+  BANK 0 applies at the start and after RUN, NEW or SYS 64790. Banks 0 to
+  14 are all the same memory. Bank 15 contains only the SID at 55808
+  ($DA00): registers 0 to 24 read as 0, 55835 as a random number,
+  everything else as 255. SYS always works with the memory of the CBM
+  8032 and does not reach the SID.
+
+SOUND ON THE TERMINAL (SIDTERM)
+  SIDTERM plays the sound itself. It gets the values as an invisible
+  control sequence, in addition to a serial line or a file. Before the
+  first sound BASIC sends ESC [ c. SIDTERM answers ESC [ ? 62;1;6 c, and
+  only then does BASIC send sound. A terminal that does not answer
+  delays the program once by 2 seconds.
+  $ DEFINE CBM$SID_TERM NO        never send to the terminal
+  $ DEFINE CBM$SID_TERM YES       always send, without asking
+                                  (also: DEFINE CBM$SID TERMINAL)
+
+  ESC _ S @ TIME DATA ESC \        sound, without the spaces
+  ESC _ S R ESC \                  silence, all registers to 0
+  TIME   Milliseconds since the first sound modulo 65536, four hex
+         digits, in steps of 10
+  DATA   any number of RRVV as below
+  A sequence has at most about 220 characters. Unchanged values are left
+  out, except for registers 4, 11 and 18.
+
+SERIAL LINE OR FILE
+  $ DEFINE CBM$SID TXA1:          terminal line
+  $ DEFINE CBM$SID SID.LOG        or a file
+  $ DEFINE CBM$SID_FORMAT SHORT   without the readable explanations
+  Set the names before RUN CBMBASIC. Without CBM$SID nothing goes to a
+  serial line. A file can be viewed as soon as READY appears. With a
+  serial line the program continues while data is being sent; it only
+  slows down when about 1000 characters are waiting.
+
+SETTING UP THE LINE (with the necessary privileges)
+  $ SHOW DEVICE T                 list the lines
+  $ SET TERMINAL TXA1:/PERMANENT/SPEED=9600/NOAUTOBAUD/NOMODEM -
+     /NOTYPEAHEAD/NOBROADCAST/NOECHO/NOWRAP/NOTTSYNC/NOHOSTSYNC
+  $ SET PROTECTION=(S:RWLP,O:RWLP,G:RW,W:RW)/DEVICE TXA1:
+  TXA1: is only an example. NOTYPEAHEAD prevents a login on this line.
+  NOTTSYNC keeps an XOFF from stopping the output.
+
+PROTOCOL FOR SERIAL LINE AND FILE
+  Plain ASCII text, 8 bits, no parity, 1 stop bit. Every line ends with
+  CR LF. Data only goes from the VAX to the device.
+
+  RRVV       Set register RR to value VV, two upper case hex digits each.
+             0411 = register 4, value 17
+  R          Set all registers to 0, that is silence. Sent before the
+             first register value, on NEW and on exit
+  ; text     Comment to the end of the line, also after RRVV
+  The receiver should ignore empty and unknown lines.
+
+  The first line is "; CBM BASIC SID 1", 1 is the protocol version. There
+  are no time stamps: a value applies when its line arrives. A readable
+  line takes about 40 characters, a SHORT one 6. At 9600 baud this gives
+  about 24 or 160 values per second. Use SHORT for music, the readable
+  form is for watching.
+
+RECEIVER, for example an ESP32
+  Collect characters up to LF, cut at ";", remove trailing spaces.
+  "R": reg[0..24] = 0. Exactly four hex digits: register = first two,
+  value = last two, accept only if register < 25.
+  The line of the VAX uses RS-232 or DEC-423 levels. Put a level
+  converter such as a MAX3232 in between, otherwise the ESP32 will be
+  damaged.
+
+REGISTERS
+  Voice 1 at 0, voice 2 at 7, voice 3 at 14, each with:
+  +0, +1   Frequency low, high. Value = Hz * 16.777216 at 1 MHz clock
+  +2, +3   Pulse width low, high (12 bits)
+  +4       1 gate, 2 sync, 4 ring, 8 test, 16 triangle, 32 sawtooth,
+           64 pulse, 128 noise
+  +5       Attack * 16 + decay
+  +6       Sustain * 16 + release
+  21, 22   Filter frequency low (3 bits), high (8 bits)
+  23       Resonance * 16 + filter for voice 1 (1), 2 (2), 3 (4), ext (8)
+  24       Volume + 16 low pass, 32 band pass, 64 high pass,
+           128 voice 3 off

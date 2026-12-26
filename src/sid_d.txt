@@ -1,0 +1,88 @@
+SID_D.TXT - Toene des SID 6581 ueber eine serielle Leitung
+==========================================================
+
+IM BASIC
+  JINGLE.BAS und SILENT.BAS sind fertige Beispiele.
+  BANK 15                  schaltet PEEK, POKE und WAIT auf den Ein- und
+                           Ausgabebereich der CBM 500/600/700
+  POKE 55808+R,W           schreibt W in das SID-Register R (0 bis 24)
+  BANK 0                   zurueck zum Speicher des CBM 8032
+
+  Beim Start und nach RUN, NEW oder SYS 64790 gilt BANK 0. Die Banken 0
+  bis 14 sind alle derselbe Speicher. In Bank 15 gibt es nur den SID ab
+  55808 ($DA00): Die Register 0 bis 24 liefern beim Lesen 0, 55835 eine
+  Zufallszahl, alles andere 255. SYS arbeitet immer mit dem Speicher des
+  CBM 8032 und erreicht den SID nicht.
+
+TON AM TERMINAL (SIDTERM)
+  SIDTERM spielt den Ton selbst. Es bekommt die Werte als unsichtbare
+  Steuerfolge, zusaetzlich zu einem Anschluss oder einer Datei. Vor dem
+  ersten Ton sendet BASIC ESC [ c. SIDTERM antwortet ESC [ ? 62;1;6 c,
+  und nur dann sendet BASIC Toene. Ein Terminal, das nicht antwortet,
+  haelt das Programm einmal 2 Sekunden auf.
+  $ DEFINE CBM$SID_TERM NEIN      nie ans Terminal senden
+  $ DEFINE CBM$SID_TERM JA        immer, ohne Frage
+                                  (auch: DEFINE CBM$SID TERMINAL)
+
+  ESC _ S @ ZEIT DATEN ESC \       Toene, ohne die Leerzeichen
+  ESC _ S R ESC \                  Stille, alle Register auf 0
+  ZEIT   Millisekunden seit dem ersten Ton modulo 65536, vier Ziffern
+         hexadezimal, in Schritten von 10
+  DATEN  beliebig viele RRWW wie unten
+  Eine Folge hat hoechstens rund 220 Zeichen. Unveraenderte Werte fehlen,
+  ausser bei den Registern 4, 11 und 18.
+
+ANSCHLUSS ODER DATEI
+  $ DEFINE CBM$SID TXA1:          Terminalanschluss
+  $ DEFINE CBM$SID SID.LOG        oder eine Datei
+  $ DEFINE CBM$SID_FORMAT KURZ    ohne die lesbaren Erklaerungen
+  Die Erklaerungen selbst sind englisch. Die Namen muessen vor RUN
+  CBMBASIC gesetzt sein. Ohne CBM$SID geht nichts an einen Anschluss.
+  Eine Datei laesst sich ansehen, sobald READY erscheint. Bei einem
+  Anschluss laeuft das Programm weiter, waehrend gesendet wird; erst wenn
+  rund 1000 Zeichen warten, bremst es.
+
+ANSCHLUSS EINSTELLEN (mit den noetigen Privilegien)
+  $ SHOW DEVICE T                 Anschluesse zeigen
+  $ SET TERMINAL TXA1:/PERMANENT/SPEED=9600/NOAUTOBAUD/NOMODEM -
+     /NOTYPEAHEAD/NOBROADCAST/NOECHO/NOWRAP/NOTTSYNC/NOHOSTSYNC
+  $ SET PROTECTION=(S:RWLP,O:RWLP,G:RW,W:RW)/DEVICE TXA1:
+  TXA1: ist nur ein Beispiel. Mit NOTYPEAHEAD startet dort kein Login.
+  NOTTSYNC verhindert, dass ein XOFF die Ausgabe anhaelt.
+
+PROTOKOLL FUER ANSCHLUSS UND DATEI
+  Reiner ASCII-Text, 8 Bit, keine Paritaet, 1 Stoppbit. Jede Zeile endet
+  mit CR LF. Alles laeuft nur von der VAX zum Geraet.
+
+  RRWW       Register RR auf Wert WW setzen, beides zweistellig
+             hexadezimal in Grossbuchstaben. 0411 = Register 4, Wert 17
+  R          alle Register auf 0 setzen, also Stille. Kommt vor dem
+             ersten Registerwert, bei NEW und beim Verlassen
+  ; Text     Kommentar bis zum Zeilenende, auch hinter RRWW
+  Leere und unbekannte Zeilen soll der Empfaenger ueberlesen.
+
+  Die erste Zeile lautet "; CBM BASIC SID 1", die 1 ist die Version des
+  Protokolls. Es gibt keine Zeitangaben: Jeder Wert gilt, sobald seine
+  Zeile da ist. Lesbar kostet eine Zeile rund 40 Zeichen, KURZ sind es 6.
+  Das ergibt bei 9600 Baud etwa 24 beziehungsweise 160 Werte je Sekunde.
+  Fuer Musik ist daher KURZ richtig, die lesbare Form ist zum Mitlesen.
+
+EMPFAENGER, zum Beispiel ein ESP32
+  Zeichen bis LF sammeln, ab ";" abschneiden, Leerzeichen am Ende
+  entfernen. "R": reg[0..24] = 0. Genau vier Hexziffern: Register =
+  erste zwei, Wert = letzte zwei, nur annehmen, wenn Register < 25.
+  Der VAX-Anschluss hat RS-232- oder DEC-423-Pegel. Dazwischen gehoert
+  ein Pegelwandler wie MAX3232, sonst nimmt der ESP32 Schaden.
+
+REGISTER
+  Stimme 1 ab 0, Stimme 2 ab 7, Stimme 3 ab 14, jeweils:
+  +0, +1   Frequenz low, high. Wert = Hz * 16.777216 bei 1 MHz Takt
+  +2, +3   Pulsbreite low, high (12 Bit)
+  +4       1 Ton an, 2 Sync, 4 Ring, 8 Test, 16 Dreieck, 32 Saegezahn,
+           64 Rechteck, 128 Rauschen
+  +5       Attack * 16 + Decay
+  +6       Sustain * 16 + Release
+  21, 22   Filterfrequenz low (3 Bit), high (8 Bit)
+  23       Resonanz * 16 + Filter fuer Stimme 1 (1), 2 (2), 3 (4), ext (8)
+  24       Lautstaerke + 16 Tiefpass, 32 Bandpass, 64 Hochpass,
+           128 Stimme 3 aus
