@@ -1,17 +1,20 @@
 # CBM BASIC 4.0 for VMS
 
 A Commodore BASIC 4.0 interpreter for VMS on VAX, written in C from scratch.
-It contains no translated 6502 ROM code. Current version: 1.5.
+It contains no translated 6502 ROM code. Current version: 1.6.
 
 - All keywords of BASIC 4.0, plus `BANK` from the CBM 500/600/700
 - Screen editor as on the CBM: move up to a line, change it, press RETURN
 - 64 KB of emulated memory with screen memory for `PEEK` and `POKE`, and a
   6502 for `SYS` and `USR`
 - Sequential and relative files, `DIRECTORY`, `DS$`
+- Two BASIC programs talk to each other with `OPEN`, `PRINT#`, `INPUT#` and
+  `GET#`, on one VAX or between two nodes over DECnet
 - SID 6581 sound through the terminal program SIDTERM (distributed separately)
 
-Built and run on a VAX 4000 with VMS 5.5-2H4 and DEC C. VAX C, GNU C and
-Alpha are prepared but have not been tested.
+Built and run on a VAX 4000 with VMS 5.5-2H4 and DEC C. The same executable
+also runs on OpenVMS VAX 7.3. VAX C, GNU C and Alpha are prepared but have not
+been tested.
 
 ## Installation
 
@@ -32,7 +35,8 @@ ASCII mode. It contains all sources and checks that it arrived complete.
 In [src](src): `demo.bas` (tour of the commands), `mandel.bas` (Mandelbrot
 set), `address.bas` (relative file), `screen.bas` (screen memory and `SYS`),
 `jingle.bas`, `silent.bas` and `frogs.bas` (SID sound), `choir.bas` (three
-animated frogs sing, with SID sound).
+animated frogs sing, with SID sound), `chat.bas` (two users, one or two
+nodes).
 
 ## Development
 
@@ -42,6 +46,7 @@ the sources are in German.
     cd src
     make
     python3 tests/run.py ./cbmbasic
+    python3 tests/net.py ./cbmbasic
 
 The VMS code path is tested against small stand-ins for the VMS routines. The
 screen editor test runs on that build and needs pyte:

@@ -113,6 +113,12 @@ int main(int argc, char **argv)
 {
     int n;
 
+    /* So startet CBMNET.COM den Vermittler fuer andere Knoten */
+    if (argc > 1 && (strcmp(argv[1], "/NET") == 0 ||
+                     strcmp(argv[1], "/net") == 0)) {
+        net_serve();
+        exit(EXIT_GOOD);
+    }
     io_init();
     rnd_init();
     dirbuf[0] = 0;

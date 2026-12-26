@@ -1,9 +1,9 @@
-$! INSTALL.COM - CBM BASIC V1.5 for VMS: create the sources and build
+$! INSTALL.COM - CBM BASIC V1.6 for VMS: create the sources and build
 $! Copyright (c) 2026 Humpelschnurz, MIT License, see LICENSE.TXT
 $!   @INSTALL [VAXC|DECC|GNUC]
 $ ON WARNING THEN GOTO INST_ABBRUCH
-$ Z_SOLL = 009182
-$ C_SOLL = 231818
+$ Z_SOLL = 010456
+$ C_SOLL = 266318
 $!
 $! First check that this file arrived complete
 $ WRITE SYS$OUTPUT "Checking INSTALL.COM ..."
@@ -57,7 +57,7 @@ $$ENDE$$
 $ WRITE SYS$OUTPUT "README.TXT"
 $ CREATE README.TXT
 $ DECK/DOLLARS="$$ENDE$$"
-CBM BASIC 4.0 for VMS - V1.5
+CBM BASIC 4.0 for VMS - V1.6
 ============================
 
 A Commodore BASIC 4.0 interpreter for VMS on VAX, written in C.
@@ -105,7 +105,7 @@ WHAT IS THERE
               Set it with TI$="000000"
   Status      ST is 64 after INPUT# and GET# when the end of the file is
               reached, otherwise 0. DS and DS$ show the result of the
-              last disk command
+              last disk command. Device 7 has its own values, see NETWORK
 
   These are all keywords of BASIC 4.0. BANK comes in addition, from the
   BASIC of the CBM 500/600/700.
@@ -216,11 +216,52 @@ FILES
   If a file is missing, the program continues as on the original: the
   error is in DS and DS$ (62, FILE NOT FOUND).
 
-  Devices: 0 keyboard, 3 screen, 4 and 5 printer, 1, 2 and 8 to 15 files.
+  Devices: 0 keyboard, 3 screen, 4 and 5 printer, 7 another BASIC
+  program (see NETWORK), 1, 2 and 8 to 15 files.
 
   Printer: OPEN 4,4:CMD 4:LIST and then PRINT#4:CLOSE 4 writes to
   CBMPRINT.LIS. If the logical name CBM$PRINTER points to a device, the
   output goes there.
+
+NETWORK: TWO PROGRAMS TALK TO EACH OTHER
+  Device 7 connects two BASIC programs, on the same VAX or on two nodes
+  through DECnet. One program offers a name, the other one joins it:
+  OPEN 1,7,0,"CHAT"                    offer. Does not wait
+  OPEN 1,7,1,"CHAT"                    join on the same node
+  OPEN 1,7,1,"NODE::CHAT"              join on another node
+  OPEN 1,7,1,"NODE USER PASSWORD::CHAT"  the same with a login there
+  Then both sides use the file in both directions:
+  PRINT#1,A$     sends. Waits until somebody has joined
+  INPUT#1,A$     waits for a line. CTRL/C interrupts it
+  GET#1,A$       fetches one character and does not wait
+  CLOSE 1        ends the connection, the other side still receives
+                 everything that was sent before
+  ST after OPEN, PRINT#, INPUT# and GET#:
+     0           all right
+     2           GET#: nothing has arrived
+     3           GET#: nobody has joined yet
+     64          INPUT#: the last line, it had no RETURN at the end
+     -128        no connection, or the other side is gone
+  If OPEN cannot join, the program continues, ST is -128 and DS$ holds the
+  reason. A simple program for both sides:
+     10 OPEN 1,7,1,"HELLO":IF ST=0 THEN 30
+     20 CLOSE 1:OPEN 1,7,0,"HELLO"
+     30 PRINT#1,"GREETINGS":INPUT#1,A$:PRINT A$
+  Names have up to 31 characters. Each OPEN serves one partner; open the
+  same name several times (1,7,0 and 2,7,0 ...) for several partners.
+  Example: CHAT.BAS
+
+  Other nodes: BUILD.COM writes the file CBMNET.COM. Copy it to the login
+  directory of the user on the node where the name is offered:
+     $ COPY CBMNET.COM SYS$LOGIN:
+  DECnet starts it there for each partner. Without user and password you
+  need a DECnet proxy account. BASIC does not have to be compiled on both
+  nodes, CBMBASIC.EXE can be copied; then change the directory in
+  CBMNET.COM. A password in a program can be read by everybody who can
+  read the program, better ask for it as CHAT.BAS does.
+  Everybody on the node can join an offered name. This needs only the
+  privileges TMPMBX and, for other nodes, NETMBX. Each connection takes
+  about 2000 bytes of the quota BYTLM. CMD does not work with device 7.
 
 RELATIVE FILES
   DOPEN#1,"ADDRESS",L60    create or open, record length 1 to 254
@@ -287,6 +328,7 @@ EXAMPLES
   SILENT.BAS   Silent Night for the SID
   FROGS.BAS    Tin Frogs, an original piece with beat and drum solos
   CHOIR.BAS    Three animated frogs sing Tin Frogs a cappella
+  CHAT.BAS     Two users type to each other, also between two nodes
   SCREEN.BAS   Ball in screen memory, keyboard and SYS
 
 SOURCES (comments are in German)
@@ -300,6 +342,7 @@ SOURCES (comments are in German)
   BASEXEC.C    Commands
   BASDIR.C     DIRECTORY, SCRATCH, RENAME, COPY, DS$, command channel
   BASFILE.C    Files, relative files, CMD, ST
+  BASNET.C     Device 7, mailboxes and DECnet
   BASMEM.C     Memory, screen memory, PEEK, POKE, WAIT
   BASCPU.C     6502 for SYS and USR
   BASSID.C     BANK 15, SID registers, CBM$SID
@@ -307,7 +350,7 @@ $$ENDE$$
 $ WRITE SYS$OUTPUT "LIESMICH.TXT"
 $ CREATE LIESMICH.TXT
 $ DECK/DOLLARS="$$ENDE$$"
-CBM BASIC 4.0 fuer VMS - V1.5
+CBM BASIC 4.0 fuer VMS - V1.6
 =============================
 Englische Fassung: README.TXT
 
@@ -454,12 +497,54 @@ DATEIEN
   Fehlt eine Datei, laeuft das Programm wie beim Original weiter: Der
   Fehler steht in DS und DS$ (62, FILE NOT FOUND).
 
-  Geraete: 0 Tastatur, 3 Bildschirm, 4 und 5 Drucker, 1, 2 und 8 bis 15
-  Dateien.
+  Geraete: 0 Tastatur, 3 Bildschirm, 4 und 5 Drucker, 7 ein anderes
+  BASIC-Programm (siehe NETZWERK), 1, 2 und 8 bis 15 Dateien.
 
   Drucker: OPEN 4,4:CMD 4:LIST und danach PRINT#4:CLOSE 4 schreibt nach
   CBMPRINT.LIS. Zeigt der logische Name CBM$PRINTER auf ein Geraet oder
   eine Warteschlange, geht die Ausgabe dorthin.
+
+NETZWERK: ZWEI PROGRAMME REDEN MITEINANDER
+  Geraet 7 verbindet zwei BASIC-Programme, auf derselben VAX oder ueber
+  DECnet auf zwei Knoten. Eines bietet einen Namen an, das andere meldet
+  sich dort an:
+  OPEN 1,7,0,"CHAT"                    anbieten, wartet nicht
+  OPEN 1,7,1,"CHAT"                    anmelden auf demselben Knoten
+  OPEN 1,7,1,"KNOTEN::CHAT"            anmelden auf einem anderen Knoten
+  OPEN 1,7,1,"KNOTEN BENUTZER PASSWORT::CHAT"   mit Anmeldung dort
+  Danach benutzen beide Seiten die Datei in beide Richtungen:
+  PRINT#1,A$     schickt ab. Wartet, bis sich jemand angemeldet hat
+  INPUT#1,A$     wartet auf eine Zeile. CTRL/C bricht ab
+  GET#1,A$       holt ein Zeichen, ohne zu warten
+  CLOSE 1        beendet die Verbindung, die andere Seite bekommt noch
+                 alles, was vorher abgeschickt wurde
+  ST nach OPEN, PRINT#, INPUT# und GET#:
+     0           in Ordnung
+     2           GET#: nichts angekommen
+     3           GET#: noch niemand angemeldet
+     64          INPUT#: letzte Zeile, ihr fehlte das RETURN am Ende
+     -128        keine Verbindung, oder die Gegenseite ist weg
+  Klappt das Anmelden nicht, laeuft das Programm weiter, ST ist -128 und
+  DS$ nennt den Grund. Ein einfaches Programm fuer beide Seiten:
+     10 OPEN 1,7,1,"HALLO":IF ST=0 THEN 30
+     20 CLOSE 1:OPEN 1,7,0,"HALLO"
+     30 PRINT#1,"GRUESSE":INPUT#1,A$:PRINT A$
+  Namen haben bis zu 31 Zeichen. Jedes OPEN bedient einen Partner; fuer
+  mehrere denselben Namen mehrmals oeffnen (1,7,0 und 2,7,0 ...).
+  Beispiel: CHAT.BAS
+
+  Andere Knoten: BUILD.COM legt die Datei CBMNET.COM an. Sie gehoert auf
+  dem Knoten, der den Namen anbietet, ins Login-Verzeichnis des Benutzers:
+     $ COPY CBMNET.COM SYS$LOGIN:
+  DECnet startet sie dort fuer jeden Partner. Ohne Benutzer und Passwort
+  braucht es einen DECnet-Proxy. BASIC muss nicht auf beiden Knoten
+  uebersetzt werden, CBMBASIC.EXE laesst sich kopieren; dann das
+  Verzeichnis in CBMNET.COM anpassen. Ein Passwort im Programm kann jeder
+  lesen, der das Programm lesen darf, besser danach fragen wie CHAT.BAS.
+  Jeder auf dem Knoten kann sich unter einem angebotenen Namen anmelden.
+  Noetig sind nur die Privilegien TMPMBX und fuer andere Knoten NETMBX.
+  Jede Verbindung braucht etwa 2000 Byte der Quota BYTLM. CMD geht mit
+  Geraet 7 nicht.
 
 RELATIVE DATEIEN
   DOPEN#1,"ADDRESS",L60    anlegen oder oeffnen, Satzlaenge 1 bis 254
@@ -524,6 +609,7 @@ BEISPIELE
   SILENT.BAS   Stille Nacht fuer den SID
   FROGS.BAS    Tin Frogs, eigenes Stueck mit Beat und Trommelsolos
   CHOIR.BAS    Drei animierte Froesche singen Tin Frogs a cappella
+  CHAT.BAS     Zwei Benutzer schreiben sich, auch zwischen zwei Knoten
   SCREEN.BAS   Ball im Schirmspeicher, Tastatur und SYS
 
 QUELLEN
@@ -537,6 +623,7 @@ QUELLEN
   BASEXEC.C    Befehle
   BASDIR.C     DIRECTORY, SCRATCH, RENAME, COPY, DS$, Befehlskanal
   BASFILE.C    Dateien, relative Dateien, CMD, ST
+  BASNET.C     Geraet 7, Mailboxen und DECnet
   BASMEM.C     Speicher, Schirmspeicher, PEEK, POKE, WAIT
   BASCPU.C     6502 fuer SYS und USR
   BASSID.C     BANK 15, SID-Register, CBM$SID
@@ -580,7 +667,7 @@ $ DECK/DOLLARS="$$ENDE$$"
 
 typedef unsigned char UCH;
 
-#define BAS_VERSION "V1.5"
+#define BAS_VERSION "V1.6"
 
 #define LINE_SIZE   2400        /* Eingabezeile bzw. Zeile in Datei      */
 #define MAX_LINENO  63999L
@@ -920,9 +1007,37 @@ extern void file_out_end(void);
 extern void file_line(int lf, char *buf);
 extern int  file_char(int lf);
 
+/* ---- BASNET.C ---- */
+#define NET_NAME 31             /* laengster Name */
+#define MAX_NETS 10
+
+#define NET_WAIT  1             /* noch niemand da */
+#define NET_JOIN  2             /* wartet auf Antwort, nur intern */
+#define NET_ASKED 3             /* nur im Vermittler */
+#define NET_LINK  4             /* verbunden */
+#define NET_GONE  5             /* Gegenseite weg */
+
+typedef struct net_s NET;
+
+extern NET *net_open(char *spec, int offer);
+extern char *net_reason(void);
+extern int  net_state(NET *n);
+extern void net_poll(NET *n);
+extern int  net_count(NET *n);
+extern int  net_look(NET *n, int i);
+extern void net_drop(NET *n, int count);
+extern int  net_put(NET *n, UCH *data, int len);
+extern void net_close(NET *n);
+extern void net_arm(void);
+extern void net_pause(int ms);
+extern void net_tick(void);
+extern void net_end(void);
+extern void net_serve(void);
+
 /* ---- BASDIR.C ---- */
 extern int  ds_code;
 extern void ds_set(int code, int track);
+extern void ds_say(char *text);
 extern void ds_message(char *buf);
 extern void list_directory(char *pattern);
 extern int  you_sure(void);
@@ -1067,6 +1182,12 @@ int main(int argc, char **argv)
 {
     int n;
 
+    /* So startet CBMNET.COM den Vermittler fuer andere Knoten */
+    if (argc > 1 && (strcmp(argv[1], "/NET") == 0 ||
+                     strcmp(argv[1], "/net") == 0)) {
+        net_serve();
+        exit(EXIT_GOOD);
+    }
     io_init();
     rnd_init();
     dirbuf[0] = 0;
@@ -1602,6 +1723,7 @@ static void cursor(int on)
 /* Beim Verlassen, auch wenn DCL das Programm nach CTRL/Y beendet */
 void io_end(void)
 {
+    net_end();
     sid_reset();
     scr_end();
     cursor(1);
@@ -2013,6 +2135,7 @@ static int edit_key(void)
         out_flush();
         if (key_fill() < 0)
             key_eof = 1;
+        net_tick();             /* INPUT haelt keine Anmeldung auf */
         if (brk_flag || key_eof)
             return -1;
     }
@@ -4314,7 +4437,7 @@ static void do_open(void)
         error(E_SYNTAX);
     v.s[v.len] = 0;
     file_open(lf, dev, sa, (char *)v.s);
-    if (dev >= 8)
+    if (dev >= 7)
         show_status();
 }
 
@@ -4343,8 +4466,8 @@ static void do_input_file(void)
     file_line(lf, (char *)inp);
     p = inp;
     for (;;) {
-        if (brk_flag)
-            return;
+        if (brk_flag)           /* CONT liest noch einmal */
+            stop_here(stmt_ptr, 1);
         get_lval(&lv);
         if (!read_item(&p, &lv))
             error(E_FILEDATA);
@@ -4429,7 +4552,7 @@ static void do_get(void)
             stop_here(stmt_ptr, 0);
         /* Warteschleifen wie 10 GET A$:IF A$="" THEN 10 sollen die
            Maschine nicht auslasten */
-        if (c < 0 && lf < 0 && stmt_count - last <= 3)
+        if (c < 0 && stmt_count - last <= 3)
             short_wait();
         last = stmt_count;
         ch = (UCH)c;
@@ -5041,8 +5164,10 @@ void run_loop(void)
             continue;
         }
         stmt_ptr = tp;
-        if ((++stmt_count & 15) == 0)
+        if ((++stmt_count & 15) == 0) {
             out_tick();
+            net_tick();
+        }
         if (exec_stmt())
             continue;
         if (!at_end())
@@ -5397,17 +5522,38 @@ void list_directory(char *pattern)
 
 int ds_code = 0;
 static int ds_track = 0;
+static char ds_text[56] = "";   /* Meldung von Geraet 7 */
 
 void ds_set(int code, int track)
 {
+    ds_text[0] = 0;
     ds_code = code;
     ds_track = track % 100;
+}
+
+/* 74 mit eigenem Text. Kommas trennen in DS$ die Felder. */
+void ds_say(char *text)
+{
+    int i, c;
+
+    ds_set(74, 0);
+    ds_text[0] = ' ';
+    for (i = 1; i < (int)sizeof(ds_text) - 1 && *text; i++) {
+        c = *text++;
+        ds_text[i] = (char)(IS_LOWER(c) ? c - 'a' + 'A' :
+                            c == ',' ? ' ' : c);
+    }
+    ds_text[i] = 0;
 }
 
 void ds_message(char *buf)
 {
     char *t;
 
+    if (ds_text[0]) {
+        sprintf(buf, "%02d,%s,%02d,00", ds_code, ds_text, ds_track);
+        return;
+    }
     switch (ds_code) {
     case 0:  t = " OK"; break;
     case 1:  t = " FILES SCRATCHED"; break;
@@ -5869,8 +6015,9 @@ $ DECK/DOLLARS="$$ENDE$$"
  * BASFILE.C - logische Dateien: OPEN, CLOSE, DOPEN, INPUT#, GET#, PRINT#,
  *             CMD, RECORD, Befehlskanal 15 und ST
  *
- * Geraete: 0 Tastatur, 3 Bildschirm, 4 und 5 Drucker, 1, 2 und 8 bis 15
- * Dateien. Das CR des CBM am Satzende ist in der Datei ein Zeilenende.
+ * Geraete: 0 Tastatur, 3 Bildschirm, 4 und 5 Drucker, 7 ein anderes
+ * BASIC-Programm (BASNET.C), 1, 2 und 8 bis 15 Dateien. Das CR des CBM am
+ * Satzende ist in der Datei ein Zeilenende.
  *
  * Fehler der Floppy (Geraet ab 8) stehen wie beim Original nur in DS und
  * DS$; die Datei gilt als offen, liefert aber nichts (K_DEAD).
@@ -5891,6 +6038,11 @@ $ DECK/DOLLARS="$$ENDE$$"
 #define K_REL     5
 #define K_CMDCH   6             /* Befehlskanal */
 #define K_DEAD    7
+#define K_NET     8
+
+#define ST_NOWRITE 1           /* ST wie am IEEE-Bus */
+#define ST_NOREAD  2
+#define ST_GONE    (-128)
 
 typedef struct {
     int lf;                     /* logische Dateinummer, 0 = frei */
@@ -5899,6 +6051,7 @@ typedef struct {
     int sa;
     int col;                    /* Spalte fuer Komma und TAB( */
     FILE *fp;
+    NET *net;
     int reclen;                 /* ab hier nur relative Dateien */
     long recs;                  /* vorhandene Saetze */
     long rec;                   /* laufender Satz ab 1 */
@@ -5912,7 +6065,7 @@ static FREC files[MAX_FILES];
 static FREC *out_rec = NULL;    /* laufendes PRINT# */
 static FREC *cmd_rec = NULL;    /* CMD lenkt PRINT und LIST hierher */
 
-static UCH capture[LINE_SIZE];  /* PRINT# an .REL und Befehlskanal */
+static UCH capture[LINE_SIZE];  /* PRINT# an .REL, 15 und Netz */
 
 static char msg[80];            /* Meldung auf dem Befehlskanal */
 static int msg_pos = 0;         /* 0 = noch nicht abgeholt */
@@ -5971,6 +6124,10 @@ static int close_rec(FREC *f)
         cmd_end();
     bad = 0;
     f->lf = 0;
+    if (f->net != NULL) {
+        net_close(f->net);
+        f->net = NULL;
+    }
     if (f->fp != NULL) {
         bad = ferror(f->fp);
         if (fclose(f->fp) != 0)
@@ -6028,6 +6185,7 @@ static FREC *new_file(int lf, int dev, int sa)
         error(E_MANYFILES);
     io_status = 0;
     f->fp = NULL;
+    f->net = NULL;
     f->col = 0;
     f->dev = dev;
     f->sa = sa;
@@ -6189,7 +6347,24 @@ void file_open(int lf, int dev, int sa, char *spec)
         f->lf = lf;
         return;
     }
-    if (dev > 15 || dev == 6 || dev == 7)
+    if (dev == 7) {
+        if (*spec == 0)
+            error(E_NONAME);
+        if (sa > 1)
+            error(E_QUANT);
+        out_fresh();            /* das Verbinden kann dauern */
+        f->net = net_open(spec, sa == 0);
+        if (f->net != NULL) {
+            f->kind = K_NET;
+            ds_set(0, 0);
+        } else {
+            ds_say(net_reason());
+            io_status = ST_GONE;
+        }
+        f->lf = lf;
+        return;
+    }
+    if (dev > 15 || dev == 6)
         error(E_NODEVICE);
     if (dev >= 8 && sa == 15) {
         f->kind = K_CMDCH;
@@ -6345,6 +6520,91 @@ static int rel_char(FREC *f)
     return c;
 }
 
+/* ---- Verbindung zu einem anderen Programm ---- */
+
+/* Alles abschicken; wartet, bis jemand da ist und Platz hat */
+static void net_write(FREC *f, UCH *data, int len)
+{
+    int k;
+
+    while (len > 0) {
+        net_arm();
+        net_poll(f->net);
+        if (net_state(f->net) == NET_GONE) {
+            io_status = ST_GONE;
+            return;
+        }
+        k = net_put(f->net, data, len);
+        data += k;
+        len -= k;
+        if (k > 0)
+            continue;
+        if (brk_flag)
+            return;
+        out_tick();
+        net_tick();
+        net_pause(net_state(f->net) == NET_WAIT ? 100 : 20);
+    }
+}
+
+/* Ein Zeichen, ohne zu warten */
+static int net_char(FREC *f)
+{
+    int c;
+
+    net_poll(f->net);
+    if (net_count(f->net) > 0) {
+        c = net_look(f->net, 0);
+        net_drop(f->net, 1);
+        return c;
+    }
+    switch (net_state(f->net)) {
+    case NET_GONE: io_status = ST_GONE; break;
+    case NET_LINK: io_status = ST_NOREAD; break;
+    default:       io_status = ST_NOREAD | ST_NOWRITE; break;
+    }
+    return -1;
+}
+
+/* Bis zum CR lesen und darauf warten. Bei CTRL/C bleibt der Anfang der
+   Zeile liegen, CONT liest sie noch einmal. */
+static void net_line(FREC *f, char *buf)
+{
+    int i, n;
+
+    out_fresh();
+    i = 0;
+    for (;;) {
+        net_arm();
+        net_poll(f->net);
+        n = net_count(f->net);
+        while (i < n && net_look(f->net, i) != 13)
+            i++;
+        if (i >= LINE_SIZE) {
+            net_drop(f->net, i);
+            error(E_STRLONG);
+        }
+        if (i < n || net_state(f->net) == NET_GONE)
+            break;
+        if (brk_flag) {
+            buf[0] = 0;
+            return;
+        }
+        out_tick();
+        net_tick();
+        net_pause(100);
+    }
+    for (n = 0; n < i; n++)
+        buf[n] = (char)net_look(f->net, n);
+    buf[i] = 0;
+    if (i < net_count(f->net))
+        net_drop(f->net, i + 1);
+    else {
+        net_drop(f->net, i);
+        io_status = i > 0 ? 64 : ST_GONE;
+    }
+}
+
 /* ---- Ausgabe: zwischen file_out und file_out_end geht PRINT in die
    Datei. Wie beim Original endet damit auch ein CMD. ---- */
 
@@ -6380,7 +6640,11 @@ void file_out_end(void)
         return;
     }
     len = out_capture((UCH *)NULL, 0);
-    if (f->kind == K_REL) {
+    if (f->kind == K_NET) {
+        net_write(f, capture, len);
+    } else if (f->kind == K_DEAD && f->dev == 7) {
+        io_status = ST_GONE;
+    } else if (f->kind == K_REL) {
         rel_write(f, capture, len);
     } else if (f->kind == K_CMDCH) {
         if (len > 0 && capture[len - 1] == 13)
@@ -6449,8 +6713,10 @@ int file_char(int lf)
         return rel_char(f);
     case K_CMDCH:
         return msg_char();
+    case K_NET:
+        return net_char(f);
     case K_DEAD:
-        io_status = 66;
+        io_status = f->dev == 7 ? ST_GONE : 66;
         return -1;
     }
     c = getc(f->fp);
@@ -6483,6 +6749,10 @@ void file_line(int lf, char *buf)
             io_status = 66;
         return;
     }
+    if (f->kind == K_NET) {
+        net_line(f, buf);
+        return;
+    }
     n = 0;
     for (;;) {
         c = file_char(lf);
@@ -6495,6 +6765,965 @@ void file_line(int lf, char *buf)
             break;
     }
     buf[n] = 0;
+}
+$$ENDE$$
+$ WRITE SYS$OUTPUT "BASNET.C"
+$ CREATE BASNET.C
+$ DECK/DOLLARS="$$ENDE$$"
+/*
+ * BASNET.C - Geraet 7: Verbindung zwischen zwei BASIC-Programmen
+ *
+ * Auf einem Knoten hat jede Seite eine temporaere Mailbox und schreibt in
+ * die der anderen, das braucht nur TMPMBX. Wer unter einem Namen wartet,
+ * ist an der Nachrichtengroesse seiner Mailbox zu finden, sie haengt vom
+ * Namen ab. Unter Unix, fuer Tests, stehen dort Sockets.
+ *
+ * Auf einem anderen Knoten startet DECnet ueber TASK=CBMNET den dortigen
+ * Interpreter als Vermittler (CBMBASIC /NET, siehe net_serve). Er meldet
+ * sich vor Ort an und reicht die Nachrichten durch. Das braucht NETMBX.
+ *
+ * Erstes Zeichen jeder Nachricht:
+ *   H Mailbox Name   Anmeldung        J Name   dasselbe an den Vermittler
+ *   Y angenommen     N abgelehnt, dahinter evtl. der Grund
+ *   D Daten          B Ende: der Absender hat geschlossen
+ * Ueber DECnet legt auf, wer das B liest; der Absender wartet darauf, sonst
+ * gingen seine letzten Daten verloren.
+ */
+#include "bas.h"
+#ifdef ON_VMS
+#include <iodef.h>
+#include <descrip.h>
+#include <dvidef.h>
+#else
+#include <sys/types.h>
+#endif
+
+#define MSG_MAX   200           /* laengste Nachricht mit Kennzeichen */
+#define RING      4096          /* empfangen, noch nicht gelesen */
+#define SLOTS     8             /* Nachrichten unterwegs ueber DECnet */
+#define JOIN_SIZE 799           /* Nachrichtengroesse beim Anmelden */
+#define WAIT_SIZE 800           /* beim Warten: von hier an 900 Werte */
+#define MAX_FOUND 8
+#define JOIN_MS   10000L        /* so lange auf Antwort warten */
+#define CLOSE_MS  5000L
+#define SERVE_MS  900000L
+
+#define IOSB volatile unsigned short
+
+struct net_s {
+    int used;
+    int state;                  /* NET_... */
+    int remote;                 /* 1 = ueber DECnet */
+    int size;
+    char name[NET_NAME + 1];
+    char box[24];               /* eigene Mailbox */
+    int in, out;                /* Kanaele, 0 = keiner */
+    unsigned int peer;          /* Prozess auf der anderen Seite */
+    int ending;                 /* 1 = Leseauftrag gescheitert */
+    int missing;                /* so oft fehlte die Gegenseite */
+    long checked;               /* io_ms der letzten Pruefung */
+    char reason[NET_NAME + 30];
+    int head, len;
+    UCH ring[RING];
+    int pending;                /* 1 = Leseauftrag laeuft */
+    IOSB iosb[4];
+    char buf[MSG_MAX + 1];
+    IOSB oiosb[SLOTS][4];
+    char obuf[SLOTS][MSG_MAX];
+};
+
+static NET *pool[MAX_NETS];
+static int active = 0;          /* so viele Eintraege sind belegt */
+static char why[80];            /* Grund des letzten Fehlschlags */
+
+/* ---- Betriebssystem ---- */
+
+#ifdef ON_VMS
+extern int sys$assign();
+extern int sys$cantim();
+extern int sys$clref();
+extern int sys$crembx();
+extern int sys$dassgn();
+extern int sys$device_scan();
+extern int sys$getdviw();
+extern int sys$getmsg();
+extern int sys$qio();
+extern int sys$qiow();
+extern int sys$setimr();
+extern int sys$setrwm();
+extern int sys$wflor();
+
+#define FLAG_IO   10            /* Ereignisflags */
+#define FLAG_TIME 11
+#define TIMER_ID  77
+#define QUOTA     2000          /* so viele Bytes fasst die Mailbox */
+
+static void set_desc(struct dsc$descriptor_s *d, char *text, int len)
+{
+    d->dsc$w_length = len;
+    d->dsc$b_dtype = DSC$K_DTYPE_T;
+    d->dsc$b_class = DSC$K_CLASS_S;
+    d->dsc$a_pointer = text;
+}
+
+static void vms_reason(int status)
+{
+    struct dsc$descriptor_s d;
+    unsigned short len;
+
+    len = 0;
+    set_desc(&d, why, 60);
+    (void)sys$getmsg(status, &len, &d, 1, 0);
+    why[len] = 0;
+}
+
+/* Eine Zahl ueber ein Geraet, -1 = nicht zu haben */
+static int device_info(int chan, char *name, int code)
+{
+    struct { unsigned short len, code; int *buf, *ret; int end; } item;
+    struct dsc$descriptor_s dev;
+    unsigned short iosb[4];
+    int value, status;
+
+    value = 0;
+    item.len = 4;
+    item.code = code;
+    item.buf = &value;
+    item.ret = 0;
+    item.end = 0;
+    if (name != NULL) {
+        set_desc(&dev, name, strlen(name));
+        status = sys$getdviw(0, 0, &dev, &item, iosb, 0, 0, 0);
+    } else {
+        status = sys$getdviw(0, chan, 0, &item, iosb, 0, 0, 0);
+    }
+    return (status & 1) && (iosb[0] & 1) ? value : -1;
+}
+
+/* Leseauftrag stellen; fertig ist er, wenn iosb[0] nicht mehr 0 ist */
+static void read_start(NET *n)
+{
+    n->iosb[0] = 0;
+    n->pending = (sys$qio(FLAG_IO, n->in, IO$_READVBLK, n->iosb, 0, 0,
+                          n->buf, MSG_MAX, 0, 0, 0, 0) & 1);
+    if (!n->pending)
+        n->ending = 1;
+}
+
+/* Laenge der naechsten Nachricht in buf, -1 = keine. Danach read_start */
+static int read_done(NET *n, unsigned int *sender)
+{
+    if (!n->pending || n->iosb[0] == 0)
+        return -1;
+    n->pending = 0;
+    if (!(n->iosb[0] & 1)) {
+        n->ending = 1;
+        return -1;
+    }
+    *sender = n->iosb[2] | (unsigned int)n->iosb[3] << 16;
+    return n->iosb[1];
+}
+
+static int box_create(NET *n)
+{
+    unsigned short chan;
+    int status;
+
+    /* Schutz 0: jeder darf lesen und schreiben */
+    status = sys$crembx(0, &chan, n->size, QUOTA, 0, 0, 0);
+    if (!(status & 1)) {
+        vms_reason(status);
+        return 0;
+    }
+    n->in = chan;
+    sprintf(n->box, "%d", device_info(n->in, NULL, DVI$_UNIT));
+    read_start(n);
+    return 1;
+}
+
+/* Kanal zur Mailbox einer anderen Seite, 0 = nicht (mehr) da */
+static int box_connect(NET *n, char *box, int size)
+{
+    struct dsc$descriptor_s dev;
+    unsigned short chan;
+    char name[32];
+
+    sprintf(name, "_MBA%d:", atoi(box));
+    set_desc(&dev, name, strlen(name));
+    chan = 0;
+    if (!(sys$assign(&dev, &chan, 0, 0) & 1))
+        return 0;
+    if (device_info(chan, NULL, DVI$_DEVBUFSIZ) != size) {
+        (void)sys$dassgn(chan);
+        return 0;
+    }
+    n->out = chan;
+    return 1;
+}
+
+static int box_write(NET *n, char *data, int len)
+{
+    unsigned short iosb[4];
+    int status;
+
+    /* Eine volle Mailbox darf das Programm nicht anhalten */
+    (void)sys$setrwm(1);
+    status = sys$qiow(0, n->out, IO$_WRITEVBLK | IO$M_NOW, iosb, 0, 0,
+                      data, len, 0, 0, 0, 0);
+    (void)sys$setrwm(0);
+    return (status & 1) && (iosb[0] & 1);
+}
+
+/* Solange wir sie benutzen, bleibt die Mailbox der anderen Seite
+   bestehen, aber dann fehlt ihr Besitzer unter den Benutzern */
+static int box_gone(NET *n)
+{
+    return device_info(n->out, NULL, DVI$_REFCNT) < 2;
+}
+
+/* Vergeben: das zeigt VMS schon an der Zahl der Benutzer */
+static void box_taken(NET *n)
+{
+    n->checked = io_ms();
+}
+
+/* Alle, die mit dieser Nachrichtengroesse noch allein sind */
+static int box_list(int size, char list[][24])
+{
+    static char pattern[] = "*MBA*";
+    struct dsc$descriptor_s want, found;
+    unsigned int context[2];
+    unsigned short len;
+    char name[65], *p;
+    int k;
+
+    k = 0;
+    context[0] = context[1] = 0;
+    set_desc(&want, pattern, sizeof(pattern) - 1);
+    set_desc(&found, name, 64);
+    while (k < MAX_FOUND &&
+           (sys$device_scan(&found, &len, &want, 0, context) & 1)) {
+        name[len] = 0;
+        p = strrchr(name, 'A');
+        if (p != NULL && device_info(0, name, DVI$_DEVBUFSIZ) == size &&
+            device_info(0, name, DVI$_REFCNT) == 1)
+            sprintf(list[k++], "%d", atoi(p + 1));
+    }
+    return k;
+}
+
+static void hang_up(int chan)
+{
+    (void)sys$dassgn(chan);     /* bricht auch laufende Auftraege ab */
+}
+
+/* DECnet: name = Knoten"Benutzer Passwort"::"TASK=..." oder SYS$NET */
+static int link_open(NET *n, char *name)
+{
+    struct dsc$descriptor_s d;
+    unsigned short chan;
+    int i, status;
+
+    set_desc(&d, name, strlen(name));
+    status = sys$assign(&d, &chan, 0, 0);
+    if (!(status & 1)) {
+        vms_reason(status);
+        return 0;
+    }
+    n->in = n->out = chan;
+    for (i = 0; i < SLOTS; i++)
+        n->oiosb[i][0] = 1;
+    read_start(n);
+    return 1;
+}
+
+static int link_write(NET *n, char *data, int len)
+{
+    int i;
+
+    for (i = 0; i < SLOTS; i++)
+        if (n->oiosb[i][0] != 0 && !(n->oiosb[i][0] & 1))
+            n->ending = 1;      /* eine fruehere ging verloren */
+    for (i = 0; i < SLOTS && n->oiosb[i][0] == 0; i++)
+        ;
+    if (n->ending || i == SLOTS)
+        return 0;
+    memcpy(n->obuf[i], data, len);
+    n->oiosb[i][0] = 0;
+    if (sys$qio(FLAG_IO, n->out, IO$_WRITEVBLK, n->oiosb[i], 0, 0,
+                n->obuf[i], len, 0, 0, 0, 0) & 1)
+        return 1;
+    n->oiosb[i][0] = 1;
+    n->ending = 1;
+    return 0;
+}
+
+/* Warten, bis etwas ankommt, hoechstens ms Millisekunden */
+void net_pause(int ms)
+{
+    int delta[2];
+
+    delta[0] = -10000 * ms;
+    delta[1] = -1;
+    if (sys$setimr(FLAG_TIME, delta, 0, TIMER_ID, 0) & 1)
+        (void)sys$wflor(FLAG_IO, 1 << FLAG_IO | 1 << FLAG_TIME);
+    (void)sys$cantim(TIMER_ID, 0);
+}
+
+/* Vor dem Nachsehen aufrufen: was danach ankommt, beendet net_pause */
+void net_arm(void)
+{
+    (void)sys$clref(FLAG_IO);
+}
+#else
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <sys/time.h>
+#include <sys/select.h>
+#include <dirent.h>
+#include <errno.h>
+#include <signal.h>
+extern int close(int fd);
+extern int dup2(int a, int b);
+extern int execl(const char *path, const char *arg, ...);
+extern int fork(void);
+extern int getpid(void);
+extern int unlink(const char *path);
+extern void _exit(int status);
+
+/* Kanal = Dateinummer + 1 */
+
+static void set_name(struct sockaddr_un *a, int size, char *box)
+{
+    memset((char *)a, 0, sizeof(*a));
+    a->sun_family = AF_UNIX;
+    sprintf(a->sun_path, "/tmp/cbmnet%d.%s", size, box);
+}
+
+static void read_start(NET *n)
+{
+    n->pending = 1;
+}
+
+static int read_done(NET *n, unsigned int *sender)
+{
+    int k;
+
+    *sender = 0;
+    if (!n->pending)
+        return -1;
+    k = (int)recv(n->in - 1, n->buf, MSG_MAX, MSG_DONTWAIT);
+    if (k == 0 || (k < 0 && errno != EAGAIN)) {
+        n->ending = 1;
+        return -1;
+    }
+    if (k > 0)
+        n->pending = 0;
+    return k;
+}
+
+static int box_create(NET *n)
+{
+    static int count = 0;
+    struct sockaddr_un a;
+
+    sprintf(n->box, "%d.%d", getpid(), ++count);
+    set_name(&a, n->size, n->box);
+    unlink(a.sun_path);
+    n->in = socket(AF_UNIX, SOCK_DGRAM, 0) + 1;
+    if (n->in > 0 &&
+        bind(n->in - 1, (struct sockaddr *)&a, sizeof(a)) == 0) {
+        read_start(n);
+        return 1;
+    }
+    strcpy(why, "NO SOCKET");
+    return 0;
+}
+
+static int box_connect(NET *n, char *box, int size)
+{
+    struct sockaddr_un a;
+    int fd;
+
+    set_name(&a, size, box);
+    fd = socket(AF_UNIX, SOCK_DGRAM, 0);
+    if (fd < 0)
+        return 0;
+    if (connect(fd, (struct sockaddr *)&a, sizeof(a)) != 0) {
+        close(fd);
+        return 0;
+    }
+    n->out = fd + 1;
+    return 1;
+}
+
+static int box_write(NET *n, char *data, int len)
+{
+    return send(n->out - 1, data, len, MSG_DONTWAIT | MSG_NOSIGNAL) >= 0;
+}
+
+static int box_gone(NET *n)
+{
+    return !box_write(n, "K", 1) && errno != EAGAIN;
+}
+
+static void box_taken(NET *n)
+{
+    struct sockaddr_un a;
+
+    n->checked = io_ms();
+    if (n->box[0] == 0)
+        return;
+    set_name(&a, n->size, n->box);
+    unlink(a.sun_path);
+}
+
+static int box_list(int size, char list[][24])
+{
+    char prefix[20];
+    struct dirent *e;
+    DIR *d;
+    int k;
+
+    k = 0;
+    sprintf(prefix, "cbmnet%d.", size);
+    d = opendir("/tmp");
+    while (d != NULL && k < MAX_FOUND && (e = readdir(d)) != NULL)
+        if (strncmp(e->d_name, prefix, strlen(prefix)) == 0)
+            sprintf(list[k++], "%.23s", e->d_name + strlen(prefix));
+    if (d != NULL)
+        closedir(d);
+    return k;
+}
+
+static void hang_up(int chan)
+{
+    close(chan - 1);
+}
+
+/* Fuer Tests laeuft der Vermittler auf demselben Rechner. Den Knoten
+   NOWHR gibt es nicht, und das Passwort muss PASS heissen. */
+static int link_open(NET *n, char *name)
+{
+    char *p;
+    int pair[2];
+
+    if (strcmp(name, "SYS$NET") == 0) {
+        n->in = n->out = 4;
+        read_start(n);
+        return 1;
+    }
+    p = strchr(name, ' ');
+    if (strncmp(name, "NOWHR", 5) == 0 ||
+        (p != NULL && strncmp(p, " PASS\"", 6) != 0)) {
+        strcpy(why, "login information invalid at remote node");
+        return 0;
+    }
+    if (socketpair(AF_UNIX, SOCK_SEQPACKET, 0, pair) != 0)
+        return 0;
+    signal(SIGCHLD, SIG_IGN);
+    fflush(stdout);
+    if (fork() == 0) {
+        close(pair[0]);
+        dup2(pair[1], 3);
+        for (pair[0] = 4; pair[0] < 64; pair[0]++)
+            close(pair[0]);
+        execl("/proc/self/exe", "cbmbasic", "/NET", (char *)NULL);
+        _exit(1);
+    }
+    close(pair[1]);
+    n->in = n->out = pair[0] + 1;
+    read_start(n);
+    return 1;
+}
+
+static int link_write(NET *n, char *data, int len)
+{
+    return box_write(n, data, len);
+}
+
+void net_pause(int ms)
+{
+    struct timeval t;
+    fd_set f;
+    int i, top;
+
+    FD_ZERO(&f);
+    top = 0;
+    for (i = 0; i < MAX_NETS; i++)
+        if (pool[i] != NULL && pool[i]->used && pool[i]->pending &&
+            !pool[i]->ending) {
+            FD_SET(pool[i]->in - 1, &f);
+            if (pool[i]->in > top)
+                top = pool[i]->in;
+        }
+    t.tv_sec = 0;
+    t.tv_usec = ms * 1000L;
+    (void)select(top, &f, (fd_set *)NULL, (fd_set *)NULL, &t);
+}
+
+void net_arm(void)
+{
+}
+#endif
+
+/* ---- ab hier auf jedem System gleich ---- */
+
+static int put_msg(NET *n, char *data, int len)
+{
+    return n->remote ? link_write(n, data, len) : box_write(n, data, len);
+}
+
+static NET *net_new(char *name)
+{
+    NET *n;
+    int i;
+
+    for (i = 0; i < MAX_NETS; i++)
+        if (pool[i] == NULL || !pool[i]->used)
+            break;
+    if (i == MAX_NETS)
+        return NULL;
+    /* Der Speicher bleibt belegt: VMS koennte noch hineinschreiben */
+    if (pool[i] == NULL)
+        pool[i] = (NET *)malloc(sizeof(NET));
+    n = pool[i];
+    if (n == NULL)
+        return NULL;
+    memset((char *)n, 0, sizeof(NET));
+    n->used = 1;
+    active++;
+    strcpy(n->name, name);
+    return n;
+}
+
+static void drop_channels(NET *n)
+{
+    if (n->in != 0 && !n->remote)
+        box_taken(n);
+    if (n->out != 0 && n->out != n->in)
+        hang_up(n->out);
+    if (n->in != 0)
+        hang_up(n->in);
+    n->in = n->out = 0;
+    n->pending = 0;
+}
+
+static void net_free(NET *n)
+{
+    drop_channels(n);
+    n->used = 0;
+    active--;
+}
+
+/* Anmeldung "Mailbox Name" bei einem, der wartet oder schon hat */
+static void hello(NET *n, char *text, unsigned int sender)
+{
+    char *p;
+    int old, fits;
+
+    p = strchr(text, ' ');
+    if (p == NULL)
+        return;
+    *p++ = 0;
+    fits = n->state == NET_WAIT && strcmp(p, n->name) == 0;
+    old = n->out;
+    if (!box_connect(n, text, JOIN_SIZE))
+        return;
+    if (fits && box_write(n, "Y", 1)) {
+        n->peer = sender;
+        n->state = NET_LINK;
+        box_taken(n);
+        return;
+    }
+    if (!fits)
+        (void)box_write(n, "N", 1);
+    hang_up(n->out);
+    n->out = old;
+}
+
+static void take(NET *n, int len, unsigned int sender)
+{
+    int c, i;
+
+    c = n->buf[0];
+    n->buf[len] = 0;
+    if (c == 'H' && !n->remote) {
+        hello(n, n->buf + 1, sender);
+    } else if (c == 'J' && n->remote && n->state == NET_JOIN) {
+        strncpy(n->reason, n->buf + 1, NET_NAME);
+        n->state = NET_ASKED;
+    } else if (n->state == NET_JOIN) {
+        if (c == 'Y') {
+            n->peer = sender;
+            n->state = NET_LINK;
+            if (!n->remote)
+                box_taken(n);
+        } else if (c == 'N') {
+            strncpy(n->reason, n->buf + 1, sizeof(n->reason) - 1);
+            n->state = NET_GONE;
+        }
+    } else if (n->state == NET_LINK &&
+               (n->remote || sender == n->peer)) {
+        if (c == 'B') {
+            n->state = NET_GONE;
+        } else if (c == 'D') {
+            for (i = 1; i < len; i++) {
+                n->ring[(n->head + n->len) % RING] = (UCH)n->buf[i];
+                n->len++;
+            }
+        }
+    }
+}
+
+/* Alles abholen, was da ist und in den Ring passt. Wartet nie */
+void net_poll(NET *n)
+{
+    unsigned int sender;
+    int len;
+    long now;
+
+    if (n->in == 0)
+        return;
+    while (n->state != NET_GONE && RING - n->len >= MSG_MAX) {
+        len = read_done(n, &sender);
+        if (len < 0) {
+            if (n->ending)
+                n->state = NET_GONE;
+            break;
+        }
+        if (len > 0)
+            take(n, len, sender);
+        if (n->state != NET_GONE)
+            read_start(n);
+    }
+    if (n->state == NET_GONE) {
+        drop_channels(n);
+        return;
+    }
+    if (n->remote || n->state != NET_LINK)
+        return;
+    /* Ist die Gegenseite ohne Abschied verschwunden? Es gilt erst beim
+       zweiten Mal und wenn alles gelesen ist, was noch da war. */
+    now = io_ms();
+    if (now - n->checked >= 1000L) {
+        n->checked = now;
+        n->missing = box_gone(n) ? n->missing + 1 : 0;
+        if (n->missing >= 2 && RING - n->len >= MSG_MAX)
+            n->state = NET_GONE;
+    }
+}
+
+/* Hin und wieder aufrufen: nimmt Anmeldungen an und lehnt ab, wer zu
+   spaet kommt */
+void net_tick(void)
+{
+    int i;
+
+    if (active == 0)
+        return;
+    for (i = 0; i < MAX_NETS; i++)
+        if (pool[i] != NULL && pool[i]->used)
+            net_poll(pool[i]);
+}
+
+static int name_size(char *s)
+{
+    long h;
+
+    for (h = 0; *s; s++)
+        h = (h * 31 + (*s & 0xFF)) % 9001;
+    return WAIT_SIZE + (int)(h % 900);
+}
+
+/* Auf Antwort warten. 1 = verbunden */
+static int wait_reply(NET *n, long ms)
+{
+    long end;
+
+    end = io_ms() + ms;
+    for (;;) {
+        net_arm();
+        net_tick();             /* evtl. wartet dieses Programm selbst */
+        net_poll(n);
+        if (n->state != NET_JOIN)
+            return n->state == NET_LINK;
+        if (brk_flag || io_ms() >= end)
+            return 0;
+        net_pause(100);
+    }
+}
+
+static NET *join_here(char *name)
+{
+    static char list[MAX_FOUND][24];
+    char text[NET_NAME + 30];
+    NET *n;
+    int i, count;
+
+    strcpy(why, "NOBODY OFFERS THIS NAME");
+    count = box_list(name_size(name), list);
+    for (i = 0; i < count && !brk_flag; i++) {
+        n = net_new(name);
+        if (n == NULL)
+            return NULL;
+        n->size = JOIN_SIZE;
+        n->state = NET_JOIN;
+        if (box_create(n) && box_connect(n, list[i], name_size(name))) {
+            sprintf(text, "H%s %s", n->box, name);
+            if (box_write(n, text, (int)strlen(text))) {
+                if (wait_reply(n, JOIN_MS))
+                    return n;
+                if (n->state == NET_JOIN)
+                    strcpy(why, "NO ANSWER");
+            }
+        }
+        net_free(n);
+    }
+    return NULL;
+}
+
+/* where = Knoten, Knoten Benutzer Passwort oder Knoten"Benutzer Passwort" */
+static NET *join_there(char *where, char *name)
+{
+    char part[3][33], text[160], *p;
+    NET *n;
+    int i, k, c;
+
+    p = where;
+    for (i = 0; i < 3; i++) {
+        while (*p == ' ' || *p == '"')
+            p++;
+        for (k = 0; (c = *p & 0xFF) != 0 && c != ' ' && c != '"'; p++) {
+            if (k == 32 || c < ' ' || c > 126)
+                break;
+            part[i][k++] = (char)(IS_LOWER(c) ? c - 'a' + 'A' : c);
+        }
+        part[i][k] = 0;
+    }
+    while (*p == ' ' || *p == '"')
+        p++;
+    if (*p || part[0][0] == 0) {
+        strcpy(why, "INVALID NODE OR USER");
+        return NULL;
+    }
+    n = net_new(name);
+    if (n == NULL)
+        return NULL;
+    n->remote = 1;
+    n->state = NET_JOIN;
+    if (part[1][0])
+        sprintf(text, "%s\"%s %s\"::\"TASK=CBMNET\"", part[0], part[1],
+                part[2]);
+    else
+        sprintf(text, "%s::\"TASK=CBMNET\"", part[0]);
+    if (link_open(n, text)) {
+        sprintf(text, "J%s", name);
+        if (link_write(n, text, (int)strlen(text)) &&
+            wait_reply(n, 3 * JOIN_MS))
+            return n;
+        strcpy(why, n->reason[0] ? n->reason :
+               n->state == NET_JOIN ? "NO ANSWER" :
+               "CBMNET.COM DOES NOT RUN THERE");
+    }
+    net_free(n);
+    return NULL;
+}
+
+/* spec = [Knoten::]Name. offer = 1: unter dem Namen warten, 0: sich dort
+   anmelden. NULL = Fehlschlag, Grund in net_reason */
+NET *net_open(char *spec, int offer)
+{
+    char name[NET_NAME + 1], *p, *s;
+    NET *n;
+    int k, c;
+
+    why[0] = 0;
+    s = spec;
+    for (p = spec; *p; p++)
+        if (p[0] == ':' && p[1] == ':')
+            s = p + 2;
+    p = s;
+    while (*p == ' ')
+        p++;
+    for (k = 0; (c = *p & 0xFF) != 0 && k < NET_NAME; p++)
+        name[k++] = (char)(IS_LOWER(c) ? c - 'a' + 'A' : c);
+    while (k > 0 && name[k - 1] == ' ')
+        k--;
+    name[k] = 0;
+    if (k == 0 || *p) {
+        strcpy(why, "INVALID NAME");
+        return NULL;
+    }
+    if (s != spec) {
+        if (offer) {
+            strcpy(why, "NO NODE ALLOWED HERE");
+            return NULL;
+        }
+        s[-2] = 0;
+        return join_there(spec, name);
+    }
+    if (!offer)
+        return join_here(name);
+    n = net_new(name);
+    if (n == NULL)
+        return NULL;
+    n->size = name_size(name);
+    if (!box_create(n)) {
+        net_free(n);
+        return NULL;
+    }
+    n->state = NET_WAIT;
+    return n;
+}
+
+char *net_reason(void)
+{
+    return why;
+}
+
+int net_state(NET *n)
+{
+    return n->state;
+}
+
+int net_count(NET *n)
+{
+    return n->len;
+}
+
+/* Byte an Stelle i des Empfangenen, ohne es abzuholen */
+int net_look(NET *n, int i)
+{
+    return n->ring[(n->head + i) % RING];
+}
+
+void net_drop(NET *n, int count)
+{
+    n->head = (n->head + count) % RING;
+    n->len -= count;
+}
+
+/* Liefert, wie viele Bytes angenommen wurden, 0 = gerade kein Platz */
+int net_put(NET *n, UCH *data, int len)
+{
+    char text[MSG_MAX];
+
+    if (n->state != NET_LINK)
+        return 0;
+    if (len > MSG_MAX - 1)
+        len = MSG_MAX - 1;
+    text[0] = 'D';
+    memcpy(text + 1, (char *)data, len);
+    return put_msg(n, text, len + 1) ? len : 0;
+}
+
+void net_close(NET *n)
+{
+    long end;
+    int said;
+
+    if (n->state == NET_LINK) {
+        end = io_ms() + CLOSE_MS;
+        said = put_msg(n, "B", 1);
+        /* Ueber DECnet legt die Gegenseite auf. Was sie noch schickt,
+           will niemand mehr haben. */
+        while (n->remote && n->state == NET_LINK && io_ms() < end) {
+            net_arm();
+            if (!said)
+                said = put_msg(n, "B", 1);
+            n->len = 0;
+            net_poll(n);
+            if (n->state == NET_LINK)
+                net_pause(said ? 100 : 20);
+        }
+    }
+    n->state = NET_GONE;
+    net_free(n);
+}
+
+void net_end(void)
+{
+    int i;
+
+    for (i = 0; i < MAX_NETS; i++)
+        if (pool[i] != NULL && pool[i]->used)
+            net_close(pool[i]);
+}
+
+/* ---- Vermittler: CBMBASIC /NET, von DECnet gestartet ---- */
+
+/* Von a nach b weiterreichen, was geht */
+static int pass_on(NET *a, NET *b)
+{
+    UCH data[MSG_MAX];
+    int i, k;
+
+    k = net_count(a);
+    if (k > MSG_MAX - 1)
+        k = MSG_MAX - 1;
+    if (k == 0)
+        return 0;
+    for (i = 0; i < k; i++)
+        data[i] = (UCH)net_look(a, i);
+    k = net_put(b, data, k);
+    net_drop(a, k);
+    return k;
+}
+
+void net_serve(void)
+{
+    NET *far, *near;
+    char text[MSG_MAX];
+    long end;
+    int moved;
+
+    far = net_new("");
+    if (far == NULL)
+        return;
+    far->remote = 1;
+    far->state = NET_JOIN;
+    if (!link_open(far, "SYS$NET"))
+        return;
+    (void)wait_reply(far, JOIN_MS);
+    if (far->state != NET_ASKED)
+        return;
+    strcpy(text, far->reason);
+    near = net_open(text, 0);
+    far->state = NET_LINK;
+    if (near == NULL) {
+        sprintf(text, "N%s", why);
+        (void)put_msg(far, text, (int)strlen(text));
+    } else {
+        (void)put_msg(far, "Y", 1);
+        for (;;) {
+            net_arm();
+            net_poll(far);
+            net_poll(near);
+            moved = pass_on(far, near) + pass_on(near, far);
+            if (far->state == NET_GONE &&
+                (far->len == 0 || near->state == NET_GONE))
+                break;
+            if (near->state == NET_GONE && near->len == 0)
+                break;
+            if (moved == 0)
+                net_pause(far->len + near->len > 0 ? 20 : 100);
+        }
+        net_close(near);
+        while (far->state == NET_LINK && !put_msg(far, "B", 1)) {
+            far->len = 0;
+            net_poll(far);
+            net_pause(20);
+        }
+    }
+    /* Der Gast legt auf, wenn er das gelesen hat */
+    end = io_ms() + SERVE_MS;
+    while (far->state == NET_LINK && io_ms() < end) {
+        net_arm();
+        far->len = 0;
+        net_poll(far);
+        net_pause(100);
+    }
 }
 $$ENDE$$
 $ WRITE SYS$OUTPUT "BASMEM.C"
@@ -8346,7 +9575,7 @@ $ PROZ_DEV = F$PARSE(PROZ,,,"DEVICE")
 $ PROZ_DIR = F$PARSE(PROZ,,,"DIRECTORY")
 $ SET DEFAULT 'PROZ_DEV''PROZ_DIR'
 $ MODULE = "BASMAIN,BASIO,BASTOK,BASNUM,BASVAR,BASEXPR,BASEXEC,BASDIR,BASFILE"
-$ MODULE = MODULE + ",BASMEM,BASCPU,BASSID"
+$ MODULE = MODULE + ",BASMEM,BASCPU,BASSID,BASNET"
 $!
 $! ---- Are all files there? ----
 $ DATEI = "BAS.H"
@@ -8435,6 +9664,11 @@ $ WRITE SYS$OUTPUT "The linker reported something, see above."
 $ GOTO FEHLER
 $!
 $FERTIG:
+$! For partners on other nodes, see README.TXT
+$ OPEN/WRITE BAS_NET CBMNET.COM
+$ WRITE BAS_NET "$ CBMNET := $",PROZ_DEV,PROZ_DIR,"CBMBASIC.EXE"
+$ WRITE BAS_NET "$ CBMNET /NET"
+$ CLOSE BAS_NET
 $ WRITE SYS$OUTPUT "Done. Start with: RUN CBMBASIC"
 $ SET DEFAULT 'ALTES_VERZ'
 $ EXIT 1
@@ -8991,6 +10225,46 @@ $ DECK/DOLLARS="$$ENDE$$"
 2210 DATA "","DOO","WOP"
 2215 DATA "","AHH","AHHHH!","TOM"
 2220 DATA "","BUM","TSS","KAH","DUM"
+$$ENDE$$
+$ WRITE SYS$OUTPUT "CHAT.BAS"
+$ CREATE CHAT.BAS
+$ DECK/DOLLARS="$$ENDE$$"
+10 REM CHAT - TWO USERS, ON ONE NODE OR ON TWO
+20 REM START IT TWICE. THE FIRST ONE WAITS, THE SECOND ONE JOINS.
+100 PRINT CHR$(147)"CHAT FOR TWO":PRINT
+110 INPUT "YOUR NAME";N$
+120 INPUT "NODE (* = THIS ONE)";K$:W$="CHAT":IF K$="*" THEN 200
+130 INPUT "USER THERE (* = NONE)";U$:IF U$="*" THEN 180
+140 PRINT "PASSWORD? ";:P$=""
+150 GET A$:IF A$="" THEN 150
+160 IF A$=CHR$(20) THEN PRINT:GOTO 140
+170 IF A$<>CHR$(13) THEN P$=P$+A$:GOTO 150
+175 PRINT:K$=K$+" "+U$+" "+P$
+180 W$=K$+"::CHAT"
+200 REM ST TELLS WHETHER SOMEBODY IS THERE
+210 OPEN 1,7,1,W$:IF ST=0 THEN 300
+220 IF K$<>"*" THEN PRINT DS$:CLOSE 1:END
+230 CLOSE 1:OPEN 1,7,0,"CHAT"
+240 PRINT "WAITING FOR THE OTHER SIDE ..."
+300 PRINT#1,N$:INPUT#1,M$:IF ST THEN PRINT "NO CONNECTION":CLOSE 1:END
+310 PRINT M$;" IS HERE. RETURN SENDS A LINE, * ALONE ENDS.":PRINT
+320 T$="":R$=""
+400 REM KEYBOARD
+410 GET A$:IF A$="" THEN 500
+420 IF A$=CHR$(13) THEN 460
+430 IF A$=CHR$(20) THEN 480
+440 IF A$>=" " AND A$<CHR$(128) AND LEN(T$)<70 THEN T$=T$+A$:PRINT A$;
+450 GOTO 500
+460 PRINT:IF T$="*" THEN CLOSE 1:PRINT "BYE.":END
+470 PRINT#1,T$:T$="":GOTO 500
+480 IF T$<>"" THEN T$=LEFT$(T$,LEN(T$)-1):PRINT A$;
+500 REM THE OTHER SIDE: ST=2 NOTHING NEW, ST=-128 GONE
+510 GET#1,A$:IF ST=2 THEN 400
+520 IF ST THEN PRINT:PRINT M$;" HAS LEFT.":CLOSE 1:END
+530 IF A$<>CHR$(13) THEN R$=R$+A$:GOTO 510
+540 L=LEN(T$):IF L=0 THEN 560
+550 FOR I=1 TO L:PRINT CHR$(20);:NEXT
+560 PRINT M$;": ";R$:R$="":PRINT T$;:GOTO 510
 $$ENDE$$
 $ WRITE SYS$OUTPUT "SID.TXT"
 $ CREATE SID.TXT

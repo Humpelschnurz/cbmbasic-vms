@@ -2,8 +2,9 @@
  * BASFILE.C - logische Dateien: OPEN, CLOSE, DOPEN, INPUT#, GET#, PRINT#,
  *             CMD, RECORD, Befehlskanal 15 und ST
  *
- * Geraete: 0 Tastatur, 3 Bildschirm, 4 und 5 Drucker, 1, 2 und 8 bis 15
- * Dateien. Das CR des CBM am Satzende ist in der Datei ein Zeilenende.
+ * Geraete: 0 Tastatur, 3 Bildschirm, 4 und 5 Drucker, 7 ein anderes
+ * BASIC-Programm (BASNET.C), 1, 2 und 8 bis 15 Dateien. Das CR des CBM am
+ * Satzende ist in der Datei ein Zeilenende.
  *
  * Fehler der Floppy (Geraet ab 8) stehen wie beim Original nur in DS und
  * DS$; die Datei gilt als offen, liefert aber nichts (K_DEAD).
@@ -24,6 +25,11 @@
 #define K_REL     5
 #define K_CMDCH   6             /* Befehlskanal */
 #define K_DEAD    7
+#define K_NET     8
+
+#define ST_NOWRITE 1           /* ST wie am IEEE-Bus */
+#define ST_NOREAD  2
+#define ST_GONE    (-128)
 
 typedef struct {
     int lf;                     /* logische Dateinummer, 0 = frei */
@@ -32,6 +38,7 @@ typedef struct {
     int sa;
     int col;                    /* Spalte fuer Komma und TAB( */
     FILE *fp;
+    NET *net;
     int reclen;                 /* ab hier nur relative Dateien */
     long recs;                  /* vorhandene Saetze */
     long rec;                   /* laufender Satz ab 1 */
@@ -45,7 +52,7 @@ static FREC files[MAX_FILES];
 static FREC *out_rec = NULL;    /* laufendes PRINT# */
 static FREC *cmd_rec = NULL;    /* CMD lenkt PRINT und LIST hierher */
 
-static UCH capture[LINE_SIZE];  /* PRINT# an .REL und Befehlskanal */
+static UCH capture[LINE_SIZE];  /* PRINT# an .REL, 15 und Netz */
 
 static char msg[80];            /* Meldung auf dem Befehlskanal */
 static int msg_pos = 0;         /* 0 = noch nicht abgeholt */
@@ -104,6 +111,10 @@ static int close_rec(FREC *f)
         cmd_end();
     bad = 0;
     f->lf = 0;
+    if (f->net != NULL) {
+        net_close(f->net);
+        f->net = NULL;
+    }
     if (f->fp != NULL) {
         bad = ferror(f->fp);
         if (fclose(f->fp) != 0)
@@ -161,6 +172,7 @@ static FREC *new_file(int lf, int dev, int sa)
         error(E_MANYFILES);
     io_status = 0;
     f->fp = NULL;
+    f->net = NULL;
     f->col = 0;
     f->dev = dev;
     f->sa = sa;
@@ -322,7 +334,24 @@ void file_open(int lf, int dev, int sa, char *spec)
         f->lf = lf;
         return;
     }
-    if (dev > 15 || dev == 6 || dev == 7)
+    if (dev == 7) {
+        if (*spec == 0)
+            error(E_NONAME);
+        if (sa > 1)
+            error(E_QUANT);
+        out_fresh();            /* das Verbinden kann dauern */
+        f->net = net_open(spec, sa == 0);
+        if (f->net != NULL) {
+            f->kind = K_NET;
+            ds_set(0, 0);
+        } else {
+            ds_say(net_reason());
+            io_status = ST_GONE;
+        }
+        f->lf = lf;
+        return;
+    }
+    if (dev > 15 || dev == 6)
         error(E_NODEVICE);
     if (dev >= 8 && sa == 15) {
         f->kind = K_CMDCH;
@@ -478,6 +507,91 @@ static int rel_char(FREC *f)
     return c;
 }
 
+/* ---- Verbindung zu einem anderen Programm ---- */
+
+/* Alles abschicken; wartet, bis jemand da ist und Platz hat */
+static void net_write(FREC *f, UCH *data, int len)
+{
+    int k;
+
+    while (len > 0) {
+        net_arm();
+        net_poll(f->net);
+        if (net_state(f->net) == NET_GONE) {
+            io_status = ST_GONE;
+            return;
+        }
+        k = net_put(f->net, data, len);
+        data += k;
+        len -= k;
+        if (k > 0)
+            continue;
+        if (brk_flag)
+            return;
+        out_tick();
+        net_tick();
+        net_pause(net_state(f->net) == NET_WAIT ? 100 : 20);
+    }
+}
+
+/* Ein Zeichen, ohne zu warten */
+static int net_char(FREC *f)
+{
+    int c;
+
+    net_poll(f->net);
+    if (net_count(f->net) > 0) {
+        c = net_look(f->net, 0);
+        net_drop(f->net, 1);
+        return c;
+    }
+    switch (net_state(f->net)) {
+    case NET_GONE: io_status = ST_GONE; break;
+    case NET_LINK: io_status = ST_NOREAD; break;
+    default:       io_status = ST_NOREAD | ST_NOWRITE; break;
+    }
+    return -1;
+}
+
+/* Bis zum CR lesen und darauf warten. Bei CTRL/C bleibt der Anfang der
+   Zeile liegen, CONT liest sie noch einmal. */
+static void net_line(FREC *f, char *buf)
+{
+    int i, n;
+
+    out_fresh();
+    i = 0;
+    for (;;) {
+        net_arm();
+        net_poll(f->net);
+        n = net_count(f->net);
+        while (i < n && net_look(f->net, i) != 13)
+            i++;
+        if (i >= LINE_SIZE) {
+            net_drop(f->net, i);
+            error(E_STRLONG);
+        }
+        if (i < n || net_state(f->net) == NET_GONE)
+            break;
+        if (brk_flag) {
+            buf[0] = 0;
+            return;
+        }
+        out_tick();
+        net_tick();
+        net_pause(100);
+    }
+    for (n = 0; n < i; n++)
+        buf[n] = (char)net_look(f->net, n);
+    buf[i] = 0;
+    if (i < net_count(f->net))
+        net_drop(f->net, i + 1);
+    else {
+        net_drop(f->net, i);
+        io_status = i > 0 ? 64 : ST_GONE;
+    }
+}
+
 /* ---- Ausgabe: zwischen file_out und file_out_end geht PRINT in die
    Datei. Wie beim Original endet damit auch ein CMD. ---- */
 
@@ -513,7 +627,11 @@ void file_out_end(void)
         return;
     }
     len = out_capture((UCH *)NULL, 0);
-    if (f->kind == K_REL) {
+    if (f->kind == K_NET) {
+        net_write(f, capture, len);
+    } else if (f->kind == K_DEAD && f->dev == 7) {
+        io_status = ST_GONE;
+    } else if (f->kind == K_REL) {
         rel_write(f, capture, len);
     } else if (f->kind == K_CMDCH) {
         if (len > 0 && capture[len - 1] == 13)
@@ -582,8 +700,10 @@ int file_char(int lf)
         return rel_char(f);
     case K_CMDCH:
         return msg_char();
+    case K_NET:
+        return net_char(f);
     case K_DEAD:
-        io_status = 66;
+        io_status = f->dev == 7 ? ST_GONE : 66;
         return -1;
     }
     c = getc(f->fp);
@@ -614,6 +734,10 @@ void file_line(int lf, char *buf)
             error(E_STRLONG);
         if (n == -1)
             io_status = 66;
+        return;
+    }
+    if (f->kind == K_NET) {
+        net_line(f, buf);
         return;
     }
     n = 0;

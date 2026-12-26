@@ -9,6 +9,17 @@
 int sys$gettim(unsigned *t){ struct timeval v; unsigned long long k; gettimeofday(&v,0);
     k=v.tv_sec*10000000ULL+v.tv_usec*10ULL; t[0]=k; t[1]=k>>32; return 1; }
 int sys$assign(void *d, unsigned short *c, int a, int b){ static int n=0; *c=++n; return 1; }
+/* Geraet 7 gibt es im Nachbau nicht: keine Mailbox */
+int sys$crembx(){ return 0; }
+int sys$dassgn(){ return 1; }
+int sys$device_scan(){ return 0; }
+int sys$getdviw(){ return 0; }
+int sys$getmsg(){ return 0; }
+int sys$setrwm(){ return 1; }
+int sys$setimr(){ return 0; }
+int sys$cantim(){ return 1; }
+int sys$wflor(){ return 1; }
+int sys$clref(){ return 1; }
 int lib$wait(float *f){ return 1; }
 int lib$find_file_end(void *c){ return 1; }
 int lib$getdvi(int *i,int c,struct dsc$descriptor_s *d,unsigned *v){

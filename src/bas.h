@@ -34,7 +34,7 @@
 
 typedef unsigned char UCH;
 
-#define BAS_VERSION "V1.5"
+#define BAS_VERSION "V1.6"
 
 #define LINE_SIZE   2400        /* Eingabezeile bzw. Zeile in Datei      */
 #define MAX_LINENO  63999L
@@ -374,9 +374,37 @@ extern void file_out_end(void);
 extern void file_line(int lf, char *buf);
 extern int  file_char(int lf);
 
+/* ---- BASNET.C ---- */
+#define NET_NAME 31             /* laengster Name */
+#define MAX_NETS 10
+
+#define NET_WAIT  1             /* noch niemand da */
+#define NET_JOIN  2             /* wartet auf Antwort, nur intern */
+#define NET_ASKED 3             /* nur im Vermittler */
+#define NET_LINK  4             /* verbunden */
+#define NET_GONE  5             /* Gegenseite weg */
+
+typedef struct net_s NET;
+
+extern NET *net_open(char *spec, int offer);
+extern char *net_reason(void);
+extern int  net_state(NET *n);
+extern void net_poll(NET *n);
+extern int  net_count(NET *n);
+extern int  net_look(NET *n, int i);
+extern void net_drop(NET *n, int count);
+extern int  net_put(NET *n, UCH *data, int len);
+extern void net_close(NET *n);
+extern void net_arm(void);
+extern void net_pause(int ms);
+extern void net_tick(void);
+extern void net_end(void);
+extern void net_serve(void);
+
 /* ---- BASDIR.C ---- */
 extern int  ds_code;
 extern void ds_set(int code, int track);
+extern void ds_say(char *text);
 extern void ds_message(char *buf);
 extern void list_directory(char *pattern);
 extern int  you_sure(void);
