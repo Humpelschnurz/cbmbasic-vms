@@ -214,6 +214,7 @@ BEISPIELE
   JINGLE.BAS   Jingle Bells, dreistimmig, mit Text
   SILENT.BAS   Stille Nacht fuer den SID
   FROGS.BAS    Tin Frogs, eigenes Stueck mit Beat und Trommelsolos
+  CHOIR.BAS    Drei animierte Froesche singen Tin Frogs a cappella
   SCREEN.BAS   Ball im Schirmspeicher, Tastatur und SYS
 
 QUELLEN
