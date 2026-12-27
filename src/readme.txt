@@ -1,4 +1,4 @@
-CBM BASIC 4.0 for VMS - V1.5
+CBM BASIC 4.0 for VMS - V1.6
 ============================
 
 A Commodore BASIC 4.0 interpreter for VMS on VAX, written in C.
@@ -46,7 +46,7 @@ WHAT IS THERE
               Set it with TI$="000000"
   Status      ST is 64 after INPUT# and GET# when the end of the file is
               reached, otherwise 0. DS and DS$ show the result of the
-              last disk command
+              last disk command. Device 7 has its own values, see NETWORK
 
   These are all keywords of BASIC 4.0. BANK comes in addition, from the
   BASIC of the CBM 500/600/700.
@@ -157,11 +157,52 @@ FILES
   If a file is missing, the program continues as on the original: the
   error is in DS and DS$ (62, FILE NOT FOUND).
 
-  Devices: 0 keyboard, 3 screen, 4 and 5 printer, 1, 2 and 8 to 15 files.
+  Devices: 0 keyboard, 3 screen, 4 and 5 printer, 7 another BASIC
+  program (see NETWORK), 1, 2 and 8 to 15 files.
 
   Printer: OPEN 4,4:CMD 4:LIST and then PRINT#4:CLOSE 4 writes to
   CBMPRINT.LIS. If the logical name CBM$PRINTER points to a device, the
   output goes there.
+
+NETWORK: TWO PROGRAMS TALK TO EACH OTHER
+  Device 7 connects two BASIC programs, on the same VAX or on two nodes
+  through DECnet. One program offers a name, the other one joins it:
+  OPEN 1,7,0,"CHAT"                    offer. Does not wait
+  OPEN 1,7,1,"CHAT"                    join on the same node
+  OPEN 1,7,1,"NODE::CHAT"              join on another node
+  OPEN 1,7,1,"NODE USER PASSWORD::CHAT"  the same with a login there
+  Then both sides use the file in both directions:
+  PRINT#1,A$     sends. Waits until somebody has joined
+  INPUT#1,A$     waits for a line. CTRL/C interrupts it
+  GET#1,A$       fetches one character and does not wait
+  CLOSE 1        ends the connection, the other side still receives
+                 everything that was sent before
+  ST after OPEN, PRINT#, INPUT# and GET#:
+     0           all right
+     2           GET#: nothing has arrived
+     3           GET#: nobody has joined yet
+     64          INPUT#: the last line, it had no RETURN at the end
+     -128        no connection, or the other side is gone
+  If OPEN cannot join, the program continues, ST is -128 and DS$ holds the
+  reason. A simple program for both sides:
+     10 OPEN 1,7,1,"HELLO":IF ST=0 THEN 30
+     20 CLOSE 1:OPEN 1,7,0,"HELLO"
+     30 PRINT#1,"GREETINGS":INPUT#1,A$:PRINT A$
+  Names have up to 31 characters. Each OPEN serves one partner; open the
+  same name several times (1,7,0 and 2,7,0 ...) for several partners.
+  Example: CHAT.BAS
+
+  Other nodes: BUILD.COM writes the file CBMNET.COM. Copy it to the login
+  directory of the user on the node where the name is offered:
+     $ COPY CBMNET.COM SYS$LOGIN:
+  DECnet starts it there for each partner. Without user and password you
+  need a DECnet proxy account. BASIC does not have to be compiled on both
+  nodes, CBMBASIC.EXE can be copied; then change the directory in
+  CBMNET.COM. A password in a program can be read by everybody who can
+  read the program, better ask for it as CHAT.BAS does.
+  Everybody on the node can join an offered name. This needs only the
+  privileges TMPMBX and, for other nodes, NETMBX. Each connection takes
+  about 2000 bytes of the quota BYTLM. CMD does not work with device 7.
 
 RELATIVE FILES
   DOPEN#1,"ADDRESS",L60    create or open, record length 1 to 254
@@ -228,6 +269,7 @@ EXAMPLES
   SILENT.BAS   Silent Night for the SID
   FROGS.BAS    Tin Frogs, an original piece with beat and drum solos
   CHOIR.BAS    Three animated frogs sing Tin Frogs a cappella
+  CHAT.BAS     Two users type to each other, also between two nodes
   SCREEN.BAS   Ball in screen memory, keyboard and SYS
 
 SOURCES (comments are in German)
@@ -241,6 +283,7 @@ SOURCES (comments are in German)
   BASEXEC.C    Commands
   BASDIR.C     DIRECTORY, SCRATCH, RENAME, COPY, DS$, command channel
   BASFILE.C    Files, relative files, CMD, ST
+  BASNET.C     Device 7, mailboxes and DECnet
   BASMEM.C     Memory, screen memory, PEEK, POKE, WAIT
   BASCPU.C     6502 for SYS and USR
   BASSID.C     BANK 15, SID registers, CBM$SID

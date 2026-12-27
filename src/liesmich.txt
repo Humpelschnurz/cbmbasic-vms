@@ -1,4 +1,4 @@
-CBM BASIC 4.0 fuer VMS - V1.5
+CBM BASIC 4.0 fuer VMS - V1.6
 =============================
 Englische Fassung: README.TXT
 
@@ -145,12 +145,54 @@ DATEIEN
   Fehlt eine Datei, laeuft das Programm wie beim Original weiter: Der
   Fehler steht in DS und DS$ (62, FILE NOT FOUND).
 
-  Geraete: 0 Tastatur, 3 Bildschirm, 4 und 5 Drucker, 1, 2 und 8 bis 15
-  Dateien.
+  Geraete: 0 Tastatur, 3 Bildschirm, 4 und 5 Drucker, 7 ein anderes
+  BASIC-Programm (siehe NETZWERK), 1, 2 und 8 bis 15 Dateien.
 
   Drucker: OPEN 4,4:CMD 4:LIST und danach PRINT#4:CLOSE 4 schreibt nach
   CBMPRINT.LIS. Zeigt der logische Name CBM$PRINTER auf ein Geraet oder
   eine Warteschlange, geht die Ausgabe dorthin.
+
+NETZWERK: ZWEI PROGRAMME REDEN MITEINANDER
+  Geraet 7 verbindet zwei BASIC-Programme, auf derselben VAX oder ueber
+  DECnet auf zwei Knoten. Eines bietet einen Namen an, das andere meldet
+  sich dort an:
+  OPEN 1,7,0,"CHAT"                    anbieten, wartet nicht
+  OPEN 1,7,1,"CHAT"                    anmelden auf demselben Knoten
+  OPEN 1,7,1,"KNOTEN::CHAT"            anmelden auf einem anderen Knoten
+  OPEN 1,7,1,"KNOTEN BENUTZER PASSWORT::CHAT"   mit Anmeldung dort
+  Danach benutzen beide Seiten die Datei in beide Richtungen:
+  PRINT#1,A$     schickt ab. Wartet, bis sich jemand angemeldet hat
+  INPUT#1,A$     wartet auf eine Zeile. CTRL/C bricht ab
+  GET#1,A$       holt ein Zeichen, ohne zu warten
+  CLOSE 1        beendet die Verbindung, die andere Seite bekommt noch
+                 alles, was vorher abgeschickt wurde
+  ST nach OPEN, PRINT#, INPUT# und GET#:
+     0           in Ordnung
+     2           GET#: nichts angekommen
+     3           GET#: noch niemand angemeldet
+     64          INPUT#: letzte Zeile, ihr fehlte das RETURN am Ende
+     -128        keine Verbindung, oder die Gegenseite ist weg
+  Klappt das Anmelden nicht, laeuft das Programm weiter, ST ist -128 und
+  DS$ nennt den Grund. Ein einfaches Programm fuer beide Seiten:
+     10 OPEN 1,7,1,"HALLO":IF ST=0 THEN 30
+     20 CLOSE 1:OPEN 1,7,0,"HALLO"
+     30 PRINT#1,"GRUESSE":INPUT#1,A$:PRINT A$
+  Namen haben bis zu 31 Zeichen. Jedes OPEN bedient einen Partner; fuer
+  mehrere denselben Namen mehrmals oeffnen (1,7,0 und 2,7,0 ...).
+  Beispiel: CHAT.BAS
+
+  Andere Knoten: BUILD.COM legt die Datei CBMNET.COM an. Sie gehoert auf
+  dem Knoten, der den Namen anbietet, ins Login-Verzeichnis des Benutzers:
+     $ COPY CBMNET.COM SYS$LOGIN:
+  DECnet startet sie dort fuer jeden Partner. Ohne Benutzer und Passwort
+  braucht es einen DECnet-Proxy. BASIC muss nicht auf beiden Knoten
+  uebersetzt werden, CBMBASIC.EXE laesst sich kopieren; dann das
+  Verzeichnis in CBMNET.COM anpassen. Ein Passwort im Programm kann jeder
+  lesen, der das Programm lesen darf, besser danach fragen wie CHAT.BAS.
+  Jeder auf dem Knoten kann sich unter einem angebotenen Namen anmelden.
+  Noetig sind nur die Privilegien TMPMBX und fuer andere Knoten NETMBX.
+  Jede Verbindung braucht etwa 2000 Byte der Quota BYTLM. CMD geht mit
+  Geraet 7 nicht.
 
 RELATIVE DATEIEN
   DOPEN#1,"ADDRESS",L60    anlegen oder oeffnen, Satzlaenge 1 bis 254
@@ -215,6 +257,7 @@ BEISPIELE
   SILENT.BAS   Stille Nacht fuer den SID
   FROGS.BAS    Tin Frogs, eigenes Stueck mit Beat und Trommelsolos
   CHOIR.BAS    Drei animierte Froesche singen Tin Frogs a cappella
+  CHAT.BAS     Zwei Benutzer schreiben sich, auch zwischen zwei Knoten
   SCREEN.BAS   Ball im Schirmspeicher, Tastatur und SYS
 
 QUELLEN
@@ -228,6 +271,7 @@ QUELLEN
   BASEXEC.C    Befehle
   BASDIR.C     DIRECTORY, SCRATCH, RENAME, COPY, DS$, Befehlskanal
   BASFILE.C    Dateien, relative Dateien, CMD, ST
+  BASNET.C     Geraet 7, Mailboxen und DECnet
   BASMEM.C     Speicher, Schirmspeicher, PEEK, POKE, WAIT
   BASCPU.C     6502 fuer SYS und USR
   BASSID.C     BANK 15, SID-Register, CBM$SID

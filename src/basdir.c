@@ -342,17 +342,38 @@ void list_directory(char *pattern)
 
 int ds_code = 0;
 static int ds_track = 0;
+static char ds_text[56] = "";   /* Meldung von Geraet 7 */
 
 void ds_set(int code, int track)
 {
+    ds_text[0] = 0;
     ds_code = code;
     ds_track = track % 100;
+}
+
+/* 74 mit eigenem Text. Kommas trennen in DS$ die Felder. */
+void ds_say(char *text)
+{
+    int i, c;
+
+    ds_set(74, 0);
+    ds_text[0] = ' ';
+    for (i = 1; i < (int)sizeof(ds_text) - 1 && *text; i++) {
+        c = *text++;
+        ds_text[i] = (char)(IS_LOWER(c) ? c - 'a' + 'A' :
+                            c == ',' ? ' ' : c);
+    }
+    ds_text[i] = 0;
 }
 
 void ds_message(char *buf)
 {
     char *t;
 
+    if (ds_text[0]) {
+        sprintf(buf, "%02d,%s,%02d,00", ds_code, ds_text, ds_track);
+        return;
+    }
     switch (ds_code) {
     case 0:  t = " OK"; break;
     case 1:  t = " FILES SCRATCHED"; break;

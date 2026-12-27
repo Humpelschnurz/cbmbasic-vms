@@ -24,4 +24,9 @@ struct dsc$descriptor_s { unsigned short dsc$w_length;
 #define RMS$_FLK 98954
 #define RMS$_FEX 98930
 #define DVI$_FREEBLOCKS 42
+#define IO$_READVBLK 49
+#define IO$M_NOW 64
+#define DVI$_UNIT 12
+#define DVI$_DEVBUFSIZ 8
+#define DVI$_REFCNT 30
 #endif

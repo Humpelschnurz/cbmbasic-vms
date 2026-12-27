@@ -569,7 +569,7 @@ static void do_open(void)
         error(E_SYNTAX);
     v.s[v.len] = 0;
     file_open(lf, dev, sa, (char *)v.s);
-    if (dev >= 8)
+    if (dev >= 7)
         show_status();
 }
 
@@ -598,8 +598,8 @@ static void do_input_file(void)
     file_line(lf, (char *)inp);
     p = inp;
     for (;;) {
-        if (brk_flag)
-            return;
+        if (brk_flag)           /* CONT liest noch einmal */
+            stop_here(stmt_ptr, 1);
         get_lval(&lv);
         if (!read_item(&p, &lv))
             error(E_FILEDATA);
@@ -684,7 +684,7 @@ static void do_get(void)
             stop_here(stmt_ptr, 0);
         /* Warteschleifen wie 10 GET A$:IF A$="" THEN 10 sollen die
            Maschine nicht auslasten */
-        if (c < 0 && lf < 0 && stmt_count - last <= 3)
+        if (c < 0 && stmt_count - last <= 3)
             short_wait();
         last = stmt_count;
         ch = (UCH)c;
@@ -1296,8 +1296,10 @@ void run_loop(void)
             continue;
         }
         stmt_ptr = tp;
-        if ((++stmt_count & 15) == 0)
+        if ((++stmt_count & 15) == 0) {
             out_tick();
+            net_tick();
+        }
         if (exec_stmt())
             continue;
         if (!at_end())

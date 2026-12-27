@@ -484,6 +484,7 @@ static void cursor(int on)
 /* Beim Verlassen, auch wenn DCL das Programm nach CTRL/Y beendet */
 void io_end(void)
 {
+    net_end();
     sid_reset();
     scr_end();
     cursor(1);
@@ -895,6 +896,7 @@ static int edit_key(void)
         out_flush();
         if (key_fill() < 0)
             key_eof = 1;
+        net_tick();             /* INPUT haelt keine Anmeldung auf */
         if (brk_flag || key_eof)
             return -1;
     }
