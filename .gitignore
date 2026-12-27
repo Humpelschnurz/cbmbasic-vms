@@ -2,6 +2,8 @@
 /src/cbmbasic
 /src/cbmvms
 /src/install.com
+/src/CBMBASIC_VAX.COM
+/src/*.zip
 *.o
 *.obj
 *.exe
