@@ -16,7 +16,20 @@ Built and run on a VAX 4000 with VMS 5.5-2H4 and DEC C. The same executable
 also runs on OpenVMS VAX 7.3. VAX C, GNU C and Alpha are prepared but have not
 been tested.
 
-## Installation
+## Installation without a compiler (VAX only)
+
+The [releases](https://github.com/Humpelschnurz/cbmbasic-vms/releases) have the
+ready-made program for VAX. It was built on VMS 5.5-2H4 and also ran on
+OpenVMS VAX 7.3. It needs the run-time library of DEC C (`DECC$SHR.EXE` and
+`CMA$TIS_SHR.EXE` in `SYS$SHARE`). Older versions of VMS have not been tried.
+
+Unpack the ZIP file on the PC, copy `CBMBASIC_VAX.COM` to an empty directory on
+the VAX with FTP in ASCII mode and type there:
+
+    $ @CBMBASIC_VAX
+    $ RUN CBMBASIC
+
+## Installation from source
 
 You need a C compiler on the VMS side. Copy the single file
 [INSTALL.COM](INSTALL.COM) to an empty directory there, preferably with FTP in
@@ -57,11 +70,17 @@ screen editor test runs on that build and needs pyte:
 After changing a source file, run `python3 mkinstall.py` in `src` and copy
 `install.com` to `INSTALL.COM` in the top directory.
 
+`python3 mkexe.py DIRECTORY`, also in `src`, packs a `CBMBASIC.EXE` fetched
+from the VAX into the file for a release.
+
 ## Auf Deutsch
 
 Ein Interpreter für Commodore BASIC 4.0 unter VMS auf der VAX. `INSTALL.COM`
 auf die VAX kopieren und mit `@INSTALL` starten, alles Weitere steht in
-[src/liesmich.txt](src/liesmich.txt).
+[src/liesmich.txt](src/liesmich.txt). Ohne C-Compiler geht es mit dem fertigen
+Programm aus den [Releases](https://github.com/Humpelschnurz/cbmbasic-vms/releases):
+ZIP auf dem PC auspacken, `CBMBASIC_VAX.COM` auf die VAX kopieren (FTP, ASCII)
+und dort `@CBMBASIC_VAX` eingeben.
 
 ## License
 
