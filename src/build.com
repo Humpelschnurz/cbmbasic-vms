@@ -74,6 +74,10 @@ $ CCBEF = "CC/STANDARD=RELAXED_ANSI89/PREFIX=ALL/FLOAT=G_FLOAT"
 $!
 $UEBERSETZEN:
 $ WRITE SYS$OUTPUT "Compiler: ",CCBEF
+$! Without its logical names DEC C does not find single header files
+$ KOPF = ""
+$ IF COMPILER .EQS. "DECC" .AND. F$TRNLNM("DECC$SYSTEM_INCLUDE") .EQS. "" -
+  THEN KOPF = F$SEARCH("SYS$COMMON:[DECC$LIB.INCLUDE]STDIO.H")
 $! Compiler messages and warnings do not stop the build, errors do
 $ ON ERROR THEN GOTO FEHLER
 $ I = 0
@@ -81,6 +85,8 @@ $SCHLEIFE:
 $ M = F$ELEMENT(I,",",MODULE)
 $ IF M .EQS. "," THEN GOTO BINDEN
 $ WRITE SYS$OUTPUT "  ",M,".C"
+$ IF KOPF .NES. "" THEN -
+  DEFINE/USER_MODE DECC$SYSTEM_INCLUDE SYS$COMMON:[DECC$LIB.INCLUDE]
 $ 'CCBEF' 'M'.C
 $ I = I + 1
 $ GOTO SCHLEIFE
