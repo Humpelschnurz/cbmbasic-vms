@@ -1,9 +1,9 @@
-$! INSTALL.COM - CBM BASIC V1.6 for VMS: create the sources and build
+$! INSTALL.COM - CBM BASIC V1.7 for VMS: create the sources and build
 $! Copyright (c) 2026 Humpelschnurz, MIT License, see LICENSE.TXT
 $!   @INSTALL [VAXC|DECC|GNUC]
 $ ON WARNING THEN GOTO INST_ABBRUCH
-$ Z_SOLL = 010456
-$ C_SOLL = 266318
+$ Z_SOLL = 011150
+$ C_SOLL = 287926
 $!
 $! First check that this file arrived complete
 $ WRITE SYS$OUTPUT "Checking INSTALL.COM ..."
@@ -57,7 +57,7 @@ $$ENDE$$
 $ WRITE SYS$OUTPUT "README.TXT"
 $ CREATE README.TXT
 $ DECK/DOLLARS="$$ENDE$$"
-CBM BASIC 4.0 for VMS - V1.6
+CBM BASIC 4.0 for VMS - V1.7
 ============================
 
 A Commodore BASIC 4.0 interpreter for VMS on VAX, written in C.
@@ -131,6 +131,12 @@ SOUND: BANK 15 AND THE SID
   The values can also go to a serial line or a file as readable text, see
   the logical name CBM$SID in SID.TXT. BANK still works as a variable
   name, for example BANK=5.
+
+SPRITES: BANK 15 AND THE VIC-II
+  Eight sprites as on the CBM 500: registers from 55296, sprite pointers
+  from 54264, patterns in the normal memory. SIDTERM 0.18 or later shows
+  them in its own window (SIDTERMW.EXE). SPRITES.BAS is an example,
+  everything else is in SPRITES.TXT.
 
 SCREEN EDITOR
   As on the CBM, RETURN reads the line the cursor is on. LIST a program,
@@ -328,6 +334,7 @@ EXAMPLES
   SILENT.BAS   Silent Night for the SID
   FROGS.BAS    Tin Frogs, an original piece with beat and drum solos
   CHOIR.BAS    Three animated frogs sing Tin Frogs a cappella
+  SPRITES.BAS  A fish meets a jellyfish, with collisions
   CHAT.BAS     Two users type to each other, also between two nodes
   SCREEN.BAS   Ball in screen memory, keyboard and SYS
 
@@ -346,11 +353,12 @@ SOURCES (comments are in German)
   BASMEM.C     Memory, screen memory, PEEK, POKE, WAIT
   BASCPU.C     6502 for SYS and USR
   BASSID.C     BANK 15, SID registers, CBM$SID
+  BASVIC.C     BANK 15, sprites of the VIC-II
 $$ENDE$$
 $ WRITE SYS$OUTPUT "LIESMICH.TXT"
 $ CREATE LIESMICH.TXT
 $ DECK/DOLLARS="$$ENDE$$"
-CBM BASIC 4.0 fuer VMS - V1.6
+CBM BASIC 4.0 fuer VMS - V1.7
 =============================
 Englische Fassung: README.TXT
 
@@ -473,6 +481,12 @@ TOENE: BANK 15 UND DER SID
   Als lesbarer Text gehen die Werte an das Ziel des
   logischen Namens CBM$SID, etwa TXA1: oder SID.LOG. Alles Weitere steht
   in SID_D.TXT. BANK als Variablenname, etwa BANK=5, geht weiterhin.
+
+SPRITES: BANK 15 UND DER VIC-II
+  Acht Sprites wie beim CBM 500: Register ab 55296, Spritezeiger ab 54264,
+  Muster im normalen Speicher. SIDTERM ab 0.18 zeigt sie im eigenen Fenster
+  (SIDTERMW.EXE). SPRITES.BAS ist ein Beispiel, alles Weitere steht in
+  SPRITES_D.TXT.
 
 DISKETTE: HEADER, COLLECT, BACKUP
   Diese drei Befehle fassen keine Datei an. HEADER verhaelt sich wie bei
@@ -609,6 +623,7 @@ BEISPIELE
   SILENT.BAS   Stille Nacht fuer den SID
   FROGS.BAS    Tin Frogs, eigenes Stueck mit Beat und Trommelsolos
   CHOIR.BAS    Drei animierte Froesche singen Tin Frogs a cappella
+  SPRITES.BAS  Ein Fisch trifft eine Qualle, mit Zusammenstoessen
   CHAT.BAS     Zwei Benutzer schreiben sich, auch zwischen zwei Knoten
   SCREEN.BAS   Ball im Schirmspeicher, Tastatur und SYS
 
@@ -627,6 +642,7 @@ QUELLEN
   BASMEM.C     Speicher, Schirmspeicher, PEEK, POKE, WAIT
   BASCPU.C     6502 fuer SYS und USR
   BASSID.C     BANK 15, SID-Register, CBM$SID
+  BASVIC.C     BANK 15, Sprites des VIC-II
 $$ENDE$$
 $ WRITE SYS$OUTPUT "BAS.H"
 $ CREATE BAS.H
@@ -667,7 +683,7 @@ $ DECK/DOLLARS="$$ENDE$$"
 
 typedef unsigned char UCH;
 
-#define BAS_VERSION "V1.6"
+#define BAS_VERSION "V1.7"
 
 #define LINE_SIZE   2400        /* Eingabezeile bzw. Zeile in Datei      */
 #define MAX_LINENO  63999L
@@ -890,6 +906,7 @@ extern void mem_ready(void);
 extern int  mem_peek(long a);
 extern void mem_poke(long a, int v);
 extern long mem_addr(double x);
+extern UCH *mem_block(int n);
 extern void mem_wait(long a, int mask, int flip);
 extern void scr_char(int c);
 extern void scr_newline(void);
@@ -917,6 +934,16 @@ extern void sid_flush(void);
 extern void sid_quiet(void);
 extern void sid_ready(void);
 extern void sid_reset(void);
+extern int  sid_term(void);
+
+/* ---- BASVIC.C ---- */
+extern int  vic_on;
+extern void vic_memory(void);
+extern void vic_flush(void);
+extern void vic_tick(void);
+extern int  vic_peek(long a);
+extern int  vic_poke(long a, int v);
+extern void vic_reset(void);
 
 /* ---- BASCPU.C ---- */
 extern void cpu_sys(long a);
@@ -1507,6 +1534,8 @@ static void out_write(void)
 {
     poked = 0;
     sid_flush();                /* Ton und Text in ihrer Reihenfolge */
+    if (olen > 0)
+        vic_flush();
 #ifdef ON_VMS
     if (out_chan != 0) {
         if (olen > 0)
@@ -1739,6 +1768,7 @@ void out_tick(void)
     double now;
 
     sid_tick();
+    vic_tick();
     if (!is_term)
         return;
     cursor(0);
@@ -1836,6 +1866,7 @@ void short_wait(void)
 {
     float sec;
 
+    vic_tick();
     sec = 0.02;
     (void)lib$wait(&sec);
 }
@@ -1863,6 +1894,7 @@ void short_wait(void)
 {
     struct timeval tv;
 
+    vic_tick();
     tv.tv_sec = 0;
     tv.tv_usec = 20000;
     (void)select(0, NULL, NULL, NULL, &tv);
@@ -2203,6 +2235,7 @@ static int edit_line(char *buf)
     if (to != NULL)
         redir = NULL;
     n = -1;
+    vic_flush();
     cursor(1);
     out_fresh();
     scr_edit(1);
@@ -8514,6 +8547,8 @@ void mem_poke(long a, int v)
         return;
     }
     mem[a] = (UCH)v;
+    if (vic_on && a < 16384L)
+        vic_memory();
     if ((a == 159 || a == 198 || a == 216) && out_is_term() && !live)
         go_live();
     if (a == 59468L && ((old ^ v) & 2) && live)
@@ -8523,6 +8558,12 @@ void mem_poke(long a, int v)
                 if ((old >= 1 && old <= 26) || (old >= 65 && old <= 90))
                     draw(i);
             }
+}
+
+/* Muster n eines Sprites, 63 Byte in den unteren 16 KB */
+UCH *mem_block(int n)
+{
+    return mem + n * 64;
 }
 
 /* Adresse wie im ROM: Nachkommastellen fallen weg */
@@ -9165,6 +9206,7 @@ static int written = 0;         /* Datei wurde schon angelegt */
 /* Ton im Terminalstrom: ESC _ S @ Zeit Daten ESC \ */
 #define TBUF 200
 static int term = -1;           /* -1 = noch nicht entschieden */
+static int begun = 0;           /* 1 = Register des Terminals sind auf 0 */
 static char tbuf[TBUF + 32];
 static int tlen = 0;            /* 0 = keine Folge begonnen */
 static long tms = 0;            /* Zeitpunkt der begonnenen Folge */
@@ -9336,18 +9378,28 @@ static void find_term(void)
         term = 1;
     else
         term = out_is_sidterm();
-    if (term)
-        term_reset();
+}
+
+/* 1 = das Terminal versteht Ton und Sprites */
+int sid_term(void)
+{
+    if (term < 0)
+        find_term();
+    return term;
 }
 
 static void term_write(int r, int v)
 {
     char buf[8];
 
-    if (term < 0)
-        find_term();
+    if (!sid_term())
+        return;
+    if (!begun) {
+        begun = 1;
+        term_reset();
+    }
     /* Gleiche Werte aendern nur bei den Tasten-Registern etwas */
-    if (!term || (sent[r] == v && r != 4 && r != 11 && r != 18))
+    if (sent[r] == v && r != 4 && r != 11 && r != 18)
         return;
     sent[r] = (UCH)v;
     sprintf(buf, "%02X%02X", r, v);
@@ -9469,8 +9521,13 @@ void bank_set(int n)
 /* Alle Banken ausser 15 zeigen den Speicher des CBM 8032 */
 int bank_peek(long a)
 {
+    int v;
+
     if (bank != 15)
         return mem_peek(a);
+    v = vic_peek(a);
+    if (v >= 0)
+        return v;
     if (a >= SID_BASE && a < SID_BASE + SID_REGS)
         return 0;               /* diese Register lassen sich nur schreiben */
     if (a == SID_BASE + 27) {   /* Oszillator 3, oft als Zufallszahl */
@@ -9488,6 +9545,8 @@ void bank_poke(long a, int v)
         mem_poke(a, v);
     else if (a >= SID_BASE && a < SID_BASE + SID_REGS)
         sid_write((int)(a - SID_BASE), v);
+    else
+        (void)vic_poke(a, v);
 }
 
 /* Hin und wieder waehrend des Programmlaufs */
@@ -9515,6 +9574,7 @@ void sid_ready(void)
 {
     int n;
 
+    vic_flush();
     sid_flush();
     if (fp != NULL) {
         fclose(fp);
@@ -9532,7 +9592,8 @@ void sid_reset(void)
 {
     memset((char *)reg, 0, sizeof(reg));
     bank = 0;
-    if (term > 0)
+    vic_reset();
+    if (begun)
         term_reset();
     /* Laeuft auch beim Verlassen: hier weder warten noch error() */
     if (target == T_FILE && fp == NULL)
@@ -9545,6 +9606,386 @@ void sid_reset(void)
         put("R");
         sid_ready();
     }
+}
+$$ENDE$$
+$ WRITE SYS$OUTPUT "BASVIC.C"
+$ CREATE BASVIC.C
+$ DECK/DOLLARS="$$ENDE$$"
+/*
+ * BASVIC.C - BANK 15: die Sprites des VIC-II im CBM 500
+ *
+ * BASIC haelt die Register und rechnet die Zusammenstoesse selbst aus. Das
+ * Bild der Sprites zeichnet das Terminal (SIDTERM im eigenen Fenster). Es
+ * bekommt hoechstens alle 1/50 s, was sich geaendert hat, als unsichtbare
+ * Steuerfolge im Ausgabestrom. Protokoll und Register: SPRITES.TXT.
+ */
+#include "bas.h"
+
+#define VIDEO   53248L          /* $D000: Bildspeicher, 1 KB */
+#define VIC     55296L          /* $D800: Register           */
+#define POINTER 1016            /* Spritezeiger im Bildspeicher */
+#define REGS    47
+#define BLOCKS  256             /* zu 64 Byte, zusammen 16 KB */
+#define FRAME   20              /* ms */
+#define VBUF    200
+
+#define R_MSB    16
+#define R_ENABLE 21
+#define R_TALL   23
+#define R_MULTI  28
+#define R_WIDE   29
+#define R_SPRSPR 30
+#define R_SPRTXT 31
+
+int vic_on = 0;                 /* ein Sprite ist eingeschaltet */
+
+static UCH vreg[REGS];
+static UCH video[1024];
+
+/* was das Terminal hat */
+static UCH vsent[REGS];
+static UCH psent[8];
+static UCH known[BLOCKS];       /* 1 = Muster steht in msent */
+static UCH msent[BLOCKS * 64];
+static int used = 0;            /* es hat schon etwas bekommen */
+
+static int dirty = 0;
+static long since = 0;          /* erste noch nicht gesendete Aenderung */
+
+/* Zusammenstoesse. Gerechnet wird erst, wenn ein Programm danach fragt. */
+static int hit_spr = 0;
+static int hit_txt = 0;
+static int want_spr = 0;
+static int want_txt = 0;
+
+static int raster = 0;
+
+static char vbuf[VBUF + 16];
+static int vlen = 0;
+static long vms = 0;
+
+static void mark(void)
+{
+    if (!dirty) {
+        dirty = 1;
+        since = io_ms();
+    }
+}
+
+/* POKE in die unteren 16 KB, solange ein Sprite zu sehen ist */
+void vic_memory(void)
+{
+    mark();
+}
+
+/* ---- Zusammenstoesse ---- */
+
+static int spr_x(int i)
+{
+    int x;
+
+    x = vreg[2 * i] + (vreg[R_MSB] >> i & 1) * 256;
+    return x >= 480 ? x - 504 : x;      /* 504 Punkte je Rasterzeile */
+}
+
+/* 24 Punkte der Rasterzeile y ab Spalte x0, Bit 23 ist der linke */
+static long spr_bits(int i, int x0, int y)
+{
+    UCH *p;
+    long v, w;
+    int n, k;
+
+    y -= vreg[2 * i + 1];
+    if (y >= 0 && (vreg[R_TALL] >> i & 1))
+        y /= 2;
+    if (y < 0 || y > 20)
+        return 0;
+    p = mem_block(video[POINTER + i]) + 3 * y;
+    v = ((long)p[0] << 16) + ((long)p[1] << 8) + p[2];
+    if (vreg[R_MULTI] >> i & 1) {
+        v = (v | v >> 1) & 0x555555L;
+        v |= v << 1;
+    }
+    n = x0 - spr_x(i);
+    if (vreg[R_WIDE] >> i & 1) {
+        w = 0;
+        for (k = 0; k < 24; k++, n++) {
+            w <<= 1;
+            if (n >= 0 && n < 48)
+                w |= v >> (23 - n / 2) & 1;
+        }
+        return w;
+    }
+    if (n <= -24 || n >= 24)
+        return 0;
+    return n >= 0 ? v << n & 0xFFFFFFL : v >> -n;
+}
+
+static int spr_width(int i)
+{
+    return vreg[R_WIDE] >> i & 1 ? 48 : 24;
+}
+
+static int spr_height(int i)
+{
+    return vreg[R_TALL] >> i & 1 ? 42 : 21;
+}
+
+/* 1 = zwei Sprites haben einen gemeinsamen Punkt */
+static int touching(int i, int j)
+{
+    int x0, x1, y0, y1, a, x, y;
+
+    x0 = spr_x(i);
+    x1 = x0 + spr_width(i);
+    a = spr_x(j);
+    if (a + spr_width(j) < x1)
+        x1 = a + spr_width(j);
+    if (a > x0)
+        x0 = a;
+    y0 = vreg[2 * i + 1];
+    y1 = y0 + spr_height(i);
+    a = vreg[2 * j + 1];
+    if (a + spr_height(j) < y1)
+        y1 = a + spr_height(j);
+    if (a > y0)
+        y0 = a;
+    for (x = x0; x < x1; x += 24)
+        for (y = y0; y < y1; y++)
+            if (spr_bits(i, x, y) & spr_bits(j, x, y))
+                return 1;
+    return 0;
+}
+
+static void check_sprites(void)
+{
+    int i, j;
+
+    for (i = 0; i < 7; i++)
+        for (j = i + 1; j < 8; j++)
+            if ((vreg[R_ENABLE] >> i & vreg[R_ENABLE] >> j & 1) &&
+                touching(i, j))
+                hit_spr |= 1 << i | 1 << j;
+}
+
+/* Der Schirm hat 80 Spalten: eine Stelle ist 4 Punkte breit und 8 hoch.
+   Jede nicht leere Stelle zaehlt ganz, ihre Schrift kennt nur das
+   Terminal. */
+static int on_text(int i)
+{
+    int r, c, r0, r1, c0, c1, k, v;
+
+    c0 = spr_x(i) - 24;
+    c1 = (c0 + spr_width(i) + 3) / 4;
+    c0 = c0 < 0 ? 0 : c0 / 4;
+    r0 = vreg[2 * i + 1] - 50;
+    r1 = (r0 + spr_height(i) + 7) / 8;
+    r0 = r0 < 0 ? 0 : r0 / 8;
+    if (c1 > 80)
+        c1 = 80;
+    if (r1 > 25)
+        r1 = 25;
+    for (r = r0; r < r1; r++)
+        for (c = c0; c < c1; c++) {
+            v = mem_peek(32768L + 80 * r + c);
+            if (v == 32 || v == 96)
+                continue;
+            for (k = 0; k < 8; k++)
+                if (spr_bits(i, 24 + 4 * c, 50 + 8 * r + k) & 0xF00000L)
+                    return 1;
+        }
+    return 0;
+}
+
+static void check_text(void)
+{
+    int i;
+
+    for (i = 0; i < 8; i++)
+        if ((vreg[R_ENABLE] >> i & 1) && on_text(i))
+            hit_txt |= 1 << i;
+}
+
+/* ---- Steuerfolge: ESC _ V @ Zeit Gruppen ESC \ ---- */
+
+static void v_end(void)
+{
+    if (vlen == 0)
+        return;
+    strcpy(vbuf + vlen, "\033\\");
+    vlen = 0;
+    used = 1;
+    out_tone(vbuf);
+}
+
+static void v_add(char *s)
+{
+    if (vlen + (int)strlen(s) > VBUF)
+        v_end();
+    if (vlen == 0) {
+        sprintf(vbuf, "\033_V@%04lX", vms & 0xFFFFL);
+        vlen = strlen(vbuf);
+    }
+    strcpy(vbuf + vlen, s);
+    vlen += strlen(s);
+}
+
+static void send_block(int b)
+{
+    char buf[140];
+    UCH *p;
+    int i;
+
+    p = mem_block(b);
+    if (known[b] && memcmp((char *)p, (char *)msent + b * 64, 63) == 0)
+        return;
+    memcpy((char *)msent + b * 64, (char *)p, 63);
+    known[b] = 1;
+    sprintf(buf, "M%02X", b);
+    for (i = 0; i < 63; i++)
+        sprintf(buf + 3 + 2 * i, "%02X", p[i]);
+    v_add(buf);
+}
+
+/* Nur was das Aussehen der Sprites bestimmt */
+static int shows(int r)
+{
+    return r <= R_MSB || r == R_ENABLE || r == R_TALL ||
+           (r >= 27 && r <= R_WIDE) || r == 37 || r == 38 || r >= 39;
+}
+
+/* Aenderungen jetzt abschicken */
+void vic_flush(void)
+{
+    char buf[8];
+    int i;
+
+    if (!dirty)
+        return;
+    dirty = 0;
+    if (want_spr)
+        check_sprites();
+    if (want_txt)
+        check_text();
+    /* Vorbereitungen gehen erst mit dem ersten Sprite hinaus */
+    if ((vreg[R_ENABLE] == 0 && vsent[R_ENABLE] == 0) || !sid_term())
+        return;
+    sid_flush();                /* die Zeit darf nicht zuruecklaufen */
+    out_sync();
+    vms = io_ms();
+    for (i = 0; i < 8; i++)
+        if (vreg[R_ENABLE] >> i & 1)
+            send_block(video[POINTER + i]);
+    for (i = 0; i < 8; i++)
+        if (video[POINTER + i] != psent[i]) {
+            psent[i] = video[POINTER + i];
+            sprintf(buf, "P%d%02X", i, psent[i]);
+            v_add(buf);
+        }
+    for (i = 0; i < REGS; i++)
+        if (shows(i) && vreg[i] != vsent[i]) {
+            vsent[i] = vreg[i];
+            sprintf(buf, "%02X%02X", i, vsent[i]);
+            v_add(buf);
+        }
+    v_end();
+}
+
+/* Hin und wieder waehrend des Programmlaufs. Ein Bild lang sammeln, damit
+   X und Y zusammen ankommen. */
+void vic_tick(void)
+{
+    if (dirty && io_ms() - since >= FRAME)
+        vic_flush();
+}
+
+/* ---- PEEK und POKE ---- */
+
+/* -1 = hier ist kein VIC */
+int vic_peek(long a)
+{
+    int r, v;
+
+    if (a >= VIDEO && a < VIDEO + 1024)
+        return video[(int)(a - VIDEO)];
+    if (a < VIC || a >= VIC + 64)
+        return -1;
+    r = (int)(a - VIC);
+    switch (r) {
+    case 17:
+    case 18:                    /* Rasterzeile: jede kommt an die Reihe */
+        raster = (raster + 61) % 312;
+        if (r == 18)
+            return raster & 255;
+        return (vreg[17] & 127) | (raster > 255 ? 128 : 0);
+    case R_SPRSPR:              /* Lesen loescht, was gemerkt war */
+        want_spr = 1;
+        check_sprites();
+        v = hit_spr;
+        hit_spr = 0;
+        return v;
+    case R_SPRTXT:
+        want_txt = 1;
+        check_text();
+        v = hit_txt;
+        hit_txt = 0;
+        return v;
+    case 22:
+        return vreg[r] | 0xC0;
+    case 24:
+        return vreg[r] | 1;
+    }
+    if (r >= REGS)
+        return 255;
+    return r >= 32 ? vreg[r] | 0xF0 : vreg[r];
+}
+
+/* 1 = war fuer den VIC */
+int vic_poke(long a, int v)
+{
+    int r;
+
+    if (a >= VIDEO && a < VIDEO + 1024) {
+        r = (int)(a - VIDEO);
+        if (r >= POINTER && r < POINTER + 8 && video[r] != v)
+            mark();
+        video[r] = (UCH)v;
+        return 1;
+    }
+    if (a < VIC || a >= VIC + 64)
+        return 0;
+    r = (int)(a - VIC);
+    if (r >= REGS || r == R_SPRSPR || r == R_SPRTXT)
+        return 1;
+    if (r >= 32)
+        v &= 15;
+    if (vreg[r] != v && shows(r))
+        mark();
+    vreg[r] = (UCH)v;
+    vic_on = vreg[R_ENABLE] != 0;
+    return 1;
+}
+
+/* NEW, SYS 64790 und Programmende: alle Sprites weg */
+void vic_reset(void)
+{
+    memset((char *)vreg, 0, sizeof(vreg));
+    memset((char *)video, 0, sizeof(video));
+    memset((char *)vsent, 0, sizeof(vsent));
+    memset((char *)psent, 0, sizeof(psent));
+    memset((char *)known, 0, sizeof(known));
+    vic_on = 0;
+    dirty = 0;
+    hit_spr = 0;
+    hit_txt = 0;
+    want_spr = 0;
+    want_txt = 0;
+    if (used) {
+        sid_flush();
+        out_sync();
+        out_tone("\033_VR\033\\");
+    }
+    used = 0;
 }
 $$ENDE$$
 $ WRITE SYS$OUTPUT "VAXC.OPT"
@@ -9575,7 +10016,7 @@ $ PROZ_DEV = F$PARSE(PROZ,,,"DEVICE")
 $ PROZ_DIR = F$PARSE(PROZ,,,"DIRECTORY")
 $ SET DEFAULT 'PROZ_DEV''PROZ_DIR'
 $ MODULE = "BASMAIN,BASIO,BASTOK,BASNUM,BASVAR,BASEXPR,BASEXEC,BASDIR,BASFILE"
-$ MODULE = MODULE + ",BASMEM,BASCPU,BASSID,BASNET"
+$ MODULE = MODULE + ",BASMEM,BASCPU,BASSID,BASVIC,BASNET"
 $!
 $! ---- Are all files there? ----
 $ DATEI = "BAS.H"
@@ -10226,6 +10667,79 @@ $ DECK/DOLLARS="$$ENDE$$"
 2215 DATA "","AHH","AHHHH!","TOM"
 2220 DATA "","BUM","TSS","KAH","DUM"
 $$ENDE$$
+$ WRITE SYS$OUTPUT "SPRITES.BAS"
+$ CREATE SPRITES.BAS
+$ DECK/DOLLARS="$$ENDE$$"
+10 REM SPRITES AS ON THE CBM 500
+20 REM THE WINDOW OF SIDTERM SHOWS THEM (SIDTERMW.EXE, 0.18 OR LATER)
+100 REM PATTERNS 11, 13, 14 AND 15, 64 BYTES EACH
+110 FOR B=1 TO 4:READ P:FOR I=0 TO 62:READ A:POKE 64*P+I,A:NEXT:NEXT
+120 REM THE SCREEN. TEXT COVERS SPRITE 1, SPRITE 0 COVERS TEXT
+130 PRINT CHR$(147);"SPRITES - PRESS E TO END"
+140 FOR I=1 TO 13:PRINT:NEXT
+150 FOR J=1 TO 7
+160 FOR X=3 TO 66 STEP 9:PRINT TAB(X+(J AND 1));"((";:NEXT:PRINT
+170 NEXT J
+200 REM THE REGISTERS OF THE VIC-II START AT V, SPRITE POINTERS AT Q
+210 BANK 15:V=55296:Q=54264
+220 POKE Q,11:POKE Q+1,14
+230 POKE V+39,7:POKE V+40,4:REM YELLOW FISH, PURPLE JELLYFISH
+240 POKE V+28,2:POKE V+37,10:POKE V+38,1:REM MULTICOLOUR
+250 POKE V+23,3:POKE V+29,3:REM DOUBLE HEIGHT AND WIDTH
+260 POKE V+27,2:REM SPRITE 1 BEHIND THE TEXT
+270 FX=30:FY=70:DX=3:DY=1:JX=170:JY=120:JD=1:N=0:F=0
+280 GOSUB 500:POKE V+21,3:A=PEEK(V+30):REM SWITCH ON
+300 REM THE MAIN LOOP, 20 STEPS PER SECOND
+310 T=TI
+320 FX=FX+DX:FY=FY+DY
+330 IF FX<24 OR FX>296 THEN DX=-DX:FX=FX+2*DX:POKE Q,12+SGN(-DX)
+340 IF FY<60 OR FY>190 THEN DY=-DY
+350 F=F+1:IF F=16 THEN F=0
+360 JD=-2:IF F>7 THEN JD=1
+370 POKE Q+1,14-(F<8)
+380 JY=JY+JD:JX=JX+1:IF JY<60 THEN JY=200
+390 IF JX>344 THEN JX=0
+400 GOSUB 500
+410 IF (PEEK(V+30) AND 1)=0 THEN C=7:GOTO 440
+420 IF C<>2 THEN N=N+1:PRINT CHR$(19);CHR$(17);"OUCH!";N
+430 C=2
+440 POKE V+39,C
+450 GET A$:IF A$="E" OR A$="e" THEN 600
+460 IF TI<T+3 THEN 460
+470 GOTO 310
+500 REM POSITIONS: BIT 8 OF X IS IN REGISTER 16
+510 M=0:X=FX:IF X>255 THEN X=X-256:M=1
+520 POKE V,X:POKE V+1,FY
+530 X=JX:IF X>255 THEN X=X-256:M=M+2
+540 POKE V+2,X:POKE V+3,JY:POKE V+16,M
+550 RETURN
+600 POKE V+21,0:BANK 0
+610 PRINT CHR$(19);:FOR I=1 TO 21:PRINT:NEXT:END
+1000 DATA 11
+1010 DATA 0,0,0,0,0,0,0,0,0,0,0,0,0,120,0
+1020 DATA 1,254,0,131,255,192,199,255,224,239,255,248,255,255,252
+1030 DATA 255,255,246,255,255,254,255,255,252,239,254,56,199,255,224
+1040 DATA 131,255,192,1,254,0,0,240,0,0,0,0,0,0,0
+1050 DATA 0,0,0
+1060 DATA 13
+1070 DATA 0,0,0,0,0,0,0,0,0,0,0,0,0,30,0
+1080 DATA 0,127,128,3,255,193,7,255,227,31,255,247,63,255,255
+1090 DATA 111,255,255,127,255,255,63,255,255,28,127,247,7,255,227
+1100 DATA 3,255,193,0,127,128,0,15,0,0,0,0,0,0,0
+1110 DATA 0,0,0
+1120 DATA 14
+1130 DATA 2,170,128,10,170,160,41,85,104,37,85,88,170,170,170
+1140 DATA 175,170,250,175,170,250,170,170,170,170,170,170,42,170,168
+1150 DATA 74,40,161,65,4,17,17,4,17,16,65,16,64,65,4
+1160 DATA 65,4,4,17,4,16,16,65,16,4,65,4,4,0,1
+1170 DATA 0,0,0
+1180 DATA 15
+1190 DATA 0,0,0,0,0,0,2,170,128,42,170,168,169,85,106
+1200 DATA 165,85,90,175,170,250,175,170,250,170,170,170,42,170,168
+1210 DATA 8,162,136,4,65,16,16,65,4,16,20,4,4,20,16
+1220 DATA 4,65,16,16,65,4,0,65,0,0,0,0,0,0,0
+1230 DATA 0,0,0
+$$ENDE$$
 $ WRITE SYS$OUTPUT "CHAT.BAS"
 $ CREATE CHAT.BAS
 $ DECK/DOLLARS="$$ENDE$$"
@@ -10281,10 +10795,10 @@ IN BASIC
   BANK 0                   back to the memory of the CBM 8032
 
   BANK 0 applies at the start and after RUN, NEW or SYS 64790. Banks 0 to
-  14 are all the same memory. Bank 15 contains only the SID at 55808
-  ($DA00): registers 0 to 24 read as 0, 55835 as a random number,
-  everything else as 255. SYS always works with the memory of the CBM
-  8032 and does not reach the SID.
+  14 are all the same memory. Bank 15 contains the SID at 55808 ($DA00)
+  and the VIC-II, see SPRITES.TXT. SID registers 0 to 24 read as 0, 55835
+  as a random number, everything else as 255. SYS always works
+  with the memory of the CBM 8032 and does not reach the SID.
 
 SOUND ON THE TERMINAL (SIDTERM)
   SIDTERM plays the sound itself. It gets the values as an invisible
@@ -10373,10 +10887,10 @@ IM BASIC
   BANK 0                   zurueck zum Speicher des CBM 8032
 
   Beim Start und nach RUN, NEW oder SYS 64790 gilt BANK 0. Die Banken 0
-  bis 14 sind alle derselbe Speicher. In Bank 15 gibt es nur den SID ab
-  55808 ($DA00): Die Register 0 bis 24 liefern beim Lesen 0, 55835 eine
-  Zufallszahl, alles andere 255. SYS arbeitet immer mit dem Speicher des
-  CBM 8032 und erreicht den SID nicht.
+  bis 14 sind alle derselbe Speicher. In Bank 15 gibt es den SID ab 55808
+  ($DA00) und den VIC-II, siehe SPRITES_D.TXT. Die SID-Register 0 bis 24
+  liefern beim Lesen 0, 55835 eine Zufallszahl, alles andere 255. SYS
+  arbeitet immer mit dem Speicher des CBM 8032 und erreicht den SID nicht.
 
 TON AM TERMINAL (SIDTERM)
   SIDTERM spielt den Ton selbst. Es bekommt die Werte als unsichtbare
@@ -10450,6 +10964,186 @@ REGISTER
   23       Resonanz * 16 + Filter fuer Stimme 1 (1), 2 (2), 3 (4), ext (8)
   24       Lautstaerke + 16 Tiefpass, 32 Bandpass, 64 Hochpass,
            128 Stimme 3 aus
+$$ENDE$$
+$ WRITE SYS$OUTPUT "SPRITES.TXT"
+$ CREATE SPRITES.TXT
+$ DECK/DOLLARS="$$ENDE$$"
+SPRITES.TXT - Sprites of the VIC-II in the window of SIDTERM
+============================================================
+A German version of this file is in SPRITES_D.TXT.
+
+WHAT YOU NEED
+  SIDTERM 0.18 or later in its own window (SIDTERMW.EXE, Windows), with the
+  emulation VT200. The console version of SIDTERM and other terminals show
+  no sprites; the program runs all the same, including collisions.
+  SPRITES.BAS is a ready-made example.
+
+IN BASIC
+  The sprites work as on the CBM 500, which had BASIC 4.0 and a VIC-II with
+  eight sprites. It is the chip of the C64, so books about the C64 apply;
+  only the addresses differ:
+
+                           CBM 500 and here     C64
+  Registers of the VIC-II  55296 ($D800)        53248
+  Sprite pointers 0 to 7   54264 to 54271       2040 to 2047
+
+  BANK 15                  switches PEEK, POKE and WAIT to this area
+  BANK 0                   back to the normal memory. BANK 0 applies at the
+                           start and after RUN
+
+  A small program:
+  10 FOR I=832 TO 894:POKE I,255:NEXT    pattern 13 = 832/64
+  20 BANK 15:V=55296
+  30 POKE 54264,13                       sprite 0 shows pattern 13
+  40 POKE V+39,7                         yellow
+  50 POKE V,100:POKE V+1,100             position
+  60 POKE V+21,1                         switch sprite 0 on
+
+PATTERNS
+  A pattern has 21 lines of 3 bytes, 63 bytes in all, in the normal memory
+  (BANK 0) at an address divisible by 64. The sprite pointer is the address
+  divided by 64, 0 to 255, so patterns lie below 16384.
+  Free are 704 (pointer 11), 832 (13), 896 (14) and 960 (15). If you need
+  more, take addresses behind your program, for example from 12288 (192) on.
+  The program itself starts at 1025, PEEK(42)+256*PEEK(43) is its end.
+  A change of the pattern is visible at once.
+
+REGISTERS, V=55296
+  V+0, V+1     X and Y of sprite 0, V+2 and V+3 of sprite 1, and so on
+  V+16         bit 8 of X, one bit for each sprite
+  V+21         sprite on
+  V+23, V+29   double height, double width
+  V+27         1 = sprite behind the text
+  V+28         multicolour: pairs of bits, 01 = V+37, 10 = own colour,
+               11 = V+38
+  V+37, V+38   the two common colours
+  V+39 to V+46 colours of sprites 0 to 7
+  V+30         collision of sprites with each other, one bit per sprite
+  V+31         collision of sprites with text
+               Both remember collisions until they are read.
+  V+17, V+18   raster line, runs through all values when you read it
+  The other registers only keep their value.
+  Colours: 0 black, 1 white, 2 red, 3 cyan, 4 purple, 5 green, 6 blue,
+  7 yellow, 8 orange, 9 brown, 10 light red, 11 dark grey, 12 grey,
+  13 light green, 14 light blue, 15 light grey
+  All registers start at 0, colours too, and black cannot be seen on black.
+
+POSITION
+  As on the C64, X=24 and Y=50 is the top left corner, and 320 by 200 dots
+  are visible. They cover the 80 columns and 25 lines of text: a character
+  is 4 dots wide and 8 high. Begin with PRINT CHR$(147), then lines and
+  sprites match. With 24 lines on the terminal the last 8 dots are missing.
+
+DIFFERENCES TO THE CBM 500
+  - There the VIC-II reads pointers and patterns from RAM only after it has
+    been switched over in the chip at 56832. Here that is not necessary.
+  - In a collision with text every character that is not blank counts as a
+    full cell, because BASIC does not know the font of your window.
+  - Collisions are worked out from your first PEEK of V+30 or V+31 on.
+  - There are no raster interrupts. SYS does not reach the VIC-II.
+  - The picture is updated at most 50 times per second.
+  Sprites stay when a program ends, as on the CBM. POKE V+21,0 switches
+  them off; NEW, SYS 64790 and leaving BASIC do it, too.
+  CBM$SID_TERM, see SID.TXT, applies to sprites as well.
+
+PROTOCOL
+  For programs in other languages. Without the spaces:
+  ESC _ V @ TIME DATA ESC \
+  ESC _ V R ESC \          all sprites off, everything 0
+  TIME   Milliseconds modulo 65536, four hex digits, the same clock as for
+         sound. It must not run backwards.
+  DATA   any number of these groups, upper case hex digits:
+         RRVV              register RR (00 to 2E) = VV
+         PnBB              sprite n shows pattern BB
+         MBB + 126 digits  pattern BB, 63 bytes
+  At most 590 characters per sequence. Use one QIO for each sequence, with
+  IO$_WRITEVBLK and IO$M_NOFORMAT, and after it IO$_SENSEMODE with
+  IO$M_TYPEAHDCNT, or VMS holds it back.
+$$ENDE$$
+$ WRITE SYS$OUTPUT "SPRITES_D.TXT"
+$ CREATE SPRITES_D.TXT
+$ DECK/DOLLARS="$$ENDE$$"
+SPRITES_D.TXT - Sprites des VIC-II im Fenster von SIDTERM
+=========================================================
+
+WAS MAN BRAUCHT
+  SIDTERM ab 0.18 im eigenen Fenster (SIDTERMW.EXE, Windows), eingestellt
+  auf VT200. SIDTERM in der Konsole und andere Terminals zeigen keine
+  Sprites; das Programm laeuft trotzdem, auch mit Zusammenstoessen.
+  SPRITES.BAS ist ein fertiges Beispiel.
+
+IM BASIC
+  Die Sprites gehen wie beim CBM 500, der BASIC 4.0 und einen VIC-II mit
+  acht Sprites hatte. Es ist der Chip des C64, Buecher zum C64 gelten also
+  auch hier, nur die Adressen sind andere:
+
+                           CBM 500 und hier     C64
+  Register des VIC-II      55296 ($D800)        53248
+  Spritezeiger 0 bis 7     54264 bis 54271      2040 bis 2047
+
+  BANK 15                  schaltet PEEK, POKE und WAIT auf diesen Bereich
+  BANK 0                   zurueck zum normalen Speicher. Gilt beim Start
+                           und nach RUN
+
+  Ein kleines Programm:
+  10 FOR I=832 TO 894:POKE I,255:NEXT    Muster 13 = 832/64
+  20 BANK 15:V=55296
+  30 POKE 54264,13                       Sprite 0 zeigt Muster 13
+  40 POKE V+39,7                         gelb
+  50 POKE V,100:POKE V+1,100             Position
+  60 POKE V+21,1                         Sprite 0 einschalten
+
+MUSTER
+  Ein Muster hat 21 Zeilen zu 3 Byte, zusammen 63 Byte, im normalen
+  Speicher (BANK 0) ab einer durch 64 teilbaren Adresse. Der Spritezeiger
+  ist die Adresse geteilt durch 64, 0 bis 255, Muster liegen also unter
+  16384.
+  Frei sind 704 (Zeiger 11), 832 (13), 896 (14) und 960 (15). Wer mehr
+  braucht, nimmt Adressen hinter dem Programm, etwa ab 12288 (192). Das
+  Programm beginnt bei 1025, PEEK(42)+256*PEEK(43) ist sein Ende.
+  Eine Aenderung am Muster ist sofort zu sehen.
+
+REGISTER, V=55296
+  V+0, V+1     X und Y von Sprite 0, V+2 und V+3 von Sprite 1 und so fort
+  V+16         Bit 8 von X, je Sprite ein Bit
+  V+21         Sprite an
+  V+23, V+29   doppelt hoch, doppelt breit
+  V+27         1 = Sprite hinter dem Text
+  V+28         mehrfarbig: Bitpaare, 01 = V+37, 10 = eigene Farbe,
+               11 = V+38
+  V+37, V+38   die beiden gemeinsamen Farben
+  V+39 bis V+46 Farben der Sprites 0 bis 7
+  V+30         Zusammenstoss von Sprites miteinander, je Sprite ein Bit
+  V+31         Zusammenstoss von Sprites mit Text
+               Beide merken sich Zusammenstoesse, bis man sie liest.
+  V+17, V+18   Rasterzeile, durchlaeuft beim Lesen alle Werte
+  Die uebrigen Register merken sich nur ihren Wert.
+  Farben: 0 schwarz, 1 weiss, 2 rot, 3 tuerkis, 4 violett, 5 gruen, 6 blau,
+  7 gelb, 8 orange, 9 braun, 10 hellrot, 11 dunkelgrau, 12 grau,
+  13 hellgruen, 14 hellblau, 15 hellgrau
+  Alle Register beginnen bei 0, auch die Farben, und Schwarz sieht man auf
+  Schwarz nicht.
+
+POSITION
+  Wie beim C64 ist X=24 und Y=50 die linke obere Ecke, zu sehen sind 320
+  mal 200 Punkte. Sie decken die 80 Spalten und 25 Zeilen des Textes: ein
+  Zeichen ist 4 Punkte breit und 8 hoch. Mit PRINT CHR$(147) anfangen, dann
+  passen Zeilen und Sprites zusammen. Hat das Terminal 24 Zeilen, fehlen
+  die untersten 8 Punkte.
+
+UNTERSCHIEDE ZUM CBM 500
+  - Dort liest der VIC-II Zeiger und Muster erst aus dem RAM, wenn man ihn
+    im Baustein ab 56832 umschaltet. Hier ist das nicht noetig.
+  - Beim Zusammenstoss mit Text zaehlt jedes nicht leere Zeichen als volle
+    Stelle, denn BASIC kennt die Schrift des Fensters nicht.
+  - Zusammenstoesse werden ab dem ersten PEEK auf V+30 oder V+31 berechnet.
+  - Rasterinterrupts gibt es nicht. SYS erreicht den VIC-II nicht.
+  - Das Bild aendert sich hoechstens 50-mal in der Sekunde.
+  Wie beim CBM bleiben Sprites stehen, wenn ein Programm endet. POKE V+21,0
+  schaltet sie aus, auch NEW, SYS 64790 und das Verlassen von BASIC.
+  CBM$SID_TERM, siehe SID_D.TXT, gilt auch fuer Sprites.
+
+  Das Protokoll fuer eigene Programme steht in SPRITES.TXT.
 $$ENDE$$
 $ SET NOON
 $ @BUILD 'P1'

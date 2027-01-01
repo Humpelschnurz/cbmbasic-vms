@@ -1,7 +1,7 @@
 # CBM BASIC 4.0 for VMS
 
 A Commodore BASIC 4.0 interpreter for VMS on VAX, written in C from scratch.
-It contains no translated 6502 ROM code. Current version: 1.6.
+It contains no translated 6502 ROM code. Current version: 1.7.
 
 - All keywords of BASIC 4.0, plus `BANK` from the CBM 500/600/700
 - Screen editor as on the CBM: move up to a line, change it, press RETURN
@@ -11,6 +11,7 @@ It contains no translated 6502 ROM code. Current version: 1.6.
 - Two BASIC programs talk to each other with `OPEN`, `PRINT#`, `INPUT#` and
   `GET#`, on one VAX or between two nodes over DECnet
 - SID 6581 sound through the terminal program SIDTERM (distributed separately)
+- Eight VIC-II sprites as on the CBM 500, shown in the window of SIDTERM
 
 Built and run on a VAX 4000 with VMS 5.5-2H4 and DEC C. The same executable
 also runs on OpenVMS VAX 7.3. VAX C, GNU C and Alpha are prepared but have not
@@ -40,15 +41,17 @@ ASCII mode. It contains all sources and checks that it arrived complete.
 
 ## Manuals
 
-- English: [src/readme.txt](src/readme.txt), sound: [src/sid.txt](src/sid.txt)
-- Deutsch: [src/liesmich.txt](src/liesmich.txt), Ton: [src/sid_d.txt](src/sid_d.txt)
+- English: [src/readme.txt](src/readme.txt), sound: [src/sid.txt](src/sid.txt),
+  sprites: [src/sprites.txt](src/sprites.txt)
+- Deutsch: [src/liesmich.txt](src/liesmich.txt), Ton: [src/sid_d.txt](src/sid_d.txt),
+  Sprites: [src/sprites_d.txt](src/sprites_d.txt)
 
 ## Examples
 
 In [src](src): `demo.bas` (tour of the commands), `mandel.bas` (Mandelbrot
 set), `address.bas` (relative file), `screen.bas` (screen memory and `SYS`),
 `jingle.bas`, `silent.bas` and `frogs.bas` (SID sound), `choir.bas` (three
-animated frogs sing, with SID sound), `chat.bas` (two users, one or two
+animated frogs sing, with SID sound), `sprites.bas` (sprites), `chat.bas` (two users, one or two
 nodes).
 
 ## Development
@@ -62,10 +65,12 @@ the sources are in German.
     python3 tests/net.py ./cbmbasic
 
 The VMS code path is tested against small stand-ins for the VMS routines. The
-screen editor test runs on that build and needs pyte:
+screen editor test and part of the sprite test run on that build; the editor test
+needs pyte:
 
     gcc -w -DVMS -Itests/vmsstub -o cbmvms bas*.c tests/vmsstub/stub.c -lm
     python3 tests/editor.py ./cbmvms 1
+    python3 tests/sprites.py ./cbmbasic ./cbmvms
 
 After changing a source file, run `python3 mkinstall.py` in `src` and copy
 `install.com` to `INSTALL.COM` in the top directory.

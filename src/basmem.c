@@ -783,6 +783,8 @@ void mem_poke(long a, int v)
         return;
     }
     mem[a] = (UCH)v;
+    if (vic_on && a < 16384L)
+        vic_memory();
     if ((a == 159 || a == 198 || a == 216) && out_is_term() && !live)
         go_live();
     if (a == 59468L && ((old ^ v) & 2) && live)
@@ -792,6 +794,12 @@ void mem_poke(long a, int v)
                 if ((old >= 1 && old <= 26) || (old >= 65 && old <= 90))
                     draw(i);
             }
+}
+
+/* Muster n eines Sprites, 63 Byte in den unteren 16 KB */
+UCH *mem_block(int n)
+{
+    return mem + n * 64;
 }
 
 /* Adresse wie im ROM: Nachkommastellen fallen weg */

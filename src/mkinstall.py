@@ -1,7 +1,7 @@
 """Erzeugt install.com aus den Quellen. Aufruf im Quellverzeichnis."""
 import re
-fs="license.txt readme.txt liesmich.txt bas.h basmain.c basio.c bastok.c basnum.c basvar.c basexpr.c basexec.c basdir.c basfile.c basnet.c basmem.c bascpu.c bassid.c vaxc.opt decc.opt build.com demo.bas mandel.bas address.bas screen.bas silent.bas jingle.bas frogs.bas choir.bas chat.bas sid.txt sid_d.txt".split()
-head='''$! INSTALL.COM - CBM BASIC V1.6 for VMS: create the sources and build
+fs="license.txt readme.txt liesmich.txt bas.h basmain.c basio.c bastok.c basnum.c basvar.c basexpr.c basexec.c basdir.c basfile.c basnet.c basmem.c bascpu.c bassid.c basvic.c vaxc.opt decc.opt build.com demo.bas mandel.bas address.bas screen.bas silent.bas jingle.bas frogs.bas choir.bas sprites.bas chat.bas sid.txt sid_d.txt sprites.txt sprites_d.txt".split()
+head='''$! INSTALL.COM - CBM BASIC V1.7 for VMS: create the sources and build
 $! Copyright (c) 2026 Humpelschnurz, MIT License, see LICENSE.TXT
 $!   @INSTALL [VAXC|DECC|GNUC]
 $ ON WARNING THEN GOTO INST_ABBRUCH
