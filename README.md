@@ -68,7 +68,7 @@ The VMS code path is tested against small stand-ins for the VMS routines. The
 screen editor test and part of the sprite test run on that build; the editor test
 needs pyte:
 
-    gcc -w -DVMS -Itests/vmsstub -o cbmvms bas*.c tests/vmsstub/stub.c -lm
+    gcc -w -DVMS -Dvms=1 -Dvax=1 -Itests/vmsstub -o cbmvms bas*.c tests/vmsstub/stub.c -lm
     python3 tests/editor.py ./cbmvms 1
     python3 tests/sprites.py ./cbmbasic ./cbmvms
 

@@ -49,7 +49,7 @@ static int raster = 0;
 
 static char vbuf[VBUF + 16];
 static int vlen = 0;
-static long vms = 0;
+static long vic_ms = 0;
 
 static void mark(void)
 {
@@ -210,7 +210,7 @@ static void v_add(char *s)
     if (vlen + (int)strlen(s) > VBUF)
         v_end();
     if (vlen == 0) {
-        sprintf(vbuf, "\033_V@%04lX", vms & 0xFFFFL);
+        sprintf(vbuf, "\033_V@%04lX", vic_ms & 0xFFFFL);
         vlen = strlen(vbuf);
     }
     strcpy(vbuf + vlen, s);
@@ -259,7 +259,7 @@ void vic_flush(void)
         return;
     sid_flush();                /* die Zeit darf nicht zuruecklaufen */
     out_sync();
-    vms = io_ms();
+    vic_ms = io_ms();
     for (i = 0; i < 8; i++)
         if (vreg[R_ENABLE] >> i & 1)
             send_block(video[POINTER + i]);
