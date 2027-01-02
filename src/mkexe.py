@@ -9,10 +9,10 @@ the linker does. Run it in the directory of the sources.
 """
 import re,struct,sys,zipfile
 NAME="CBMBASIC_VAX"
-ZIP="cbmbasic-1.6-vax.zip"
-TITLE="CBM BASIC V1.6 for VMS on VAX, ready to run"
+ZIP="cbmbasic-1.7-vax.zip"
+TITLE="CBM BASIC V1.7 for VMS on VAX, ready to run"
 EXES="CBMBASIC".split()
-TEXTS="license.txt readme.txt liesmich.txt sid.txt sid_d.txt demo.bas mandel.bas address.bas screen.bas silent.bas jingle.bas frogs.bas choir.bas chat.bas".split()
+TEXTS="license.txt readme.txt liesmich.txt sid.txt sid_d.txt sprites.txt sprites_d.txt demo.bas mandel.bas address.bas screen.bas silent.bas jingle.bas frogs.bas choir.bas sprites.bas chat.bas".split()
 TAIL='''$! For partners on other nodes, see README.TXT
 $ OPEN/WRITE VK_OUT CBMNET.COM
 $ WRITE VK_OUT "$ CBMNET := $",HERE,"CBMBASIC.EXE"

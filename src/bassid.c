@@ -36,6 +36,7 @@ static int written = 0;         /* Datei wurde schon angelegt */
 /* Ton im Terminalstrom: ESC _ S @ Zeit Daten ESC \ */
 #define TBUF 200
 static int term = -1;           /* -1 = noch nicht entschieden */
+static int begun = 0;           /* 1 = Register des Terminals sind auf 0 */
 static char tbuf[TBUF + 32];
 static int tlen = 0;            /* 0 = keine Folge begonnen */
 static long tms = 0;            /* Zeitpunkt der begonnenen Folge */
@@ -207,18 +208,28 @@ static void find_term(void)
         term = 1;
     else
         term = out_is_sidterm();
-    if (term)
-        term_reset();
+}
+
+/* 1 = das Terminal versteht Ton und Sprites */
+int sid_term(void)
+{
+    if (term < 0)
+        find_term();
+    return term;
 }
 
 static void term_write(int r, int v)
 {
     char buf[8];
 
-    if (term < 0)
-        find_term();
+    if (!sid_term())
+        return;
+    if (!begun) {
+        begun = 1;
+        term_reset();
+    }
     /* Gleiche Werte aendern nur bei den Tasten-Registern etwas */
-    if (!term || (sent[r] == v && r != 4 && r != 11 && r != 18))
+    if (sent[r] == v && r != 4 && r != 11 && r != 18)
         return;
     sent[r] = (UCH)v;
     sprintf(buf, "%02X%02X", r, v);
@@ -340,8 +351,13 @@ void bank_set(int n)
 /* Alle Banken ausser 15 zeigen den Speicher des CBM 8032 */
 int bank_peek(long a)
 {
+    int v;
+
     if (bank != 15)
         return mem_peek(a);
+    v = vic_peek(a);
+    if (v >= 0)
+        return v;
     if (a >= SID_BASE && a < SID_BASE + SID_REGS)
         return 0;               /* diese Register lassen sich nur schreiben */
     if (a == SID_BASE + 27) {   /* Oszillator 3, oft als Zufallszahl */
@@ -359,6 +375,8 @@ void bank_poke(long a, int v)
         mem_poke(a, v);
     else if (a >= SID_BASE && a < SID_BASE + SID_REGS)
         sid_write((int)(a - SID_BASE), v);
+    else
+        (void)vic_poke(a, v);
 }
 
 /* Hin und wieder waehrend des Programmlaufs */
@@ -386,6 +404,7 @@ void sid_ready(void)
 {
     int n;
 
+    vic_flush();
     sid_flush();
     if (fp != NULL) {
         fclose(fp);
@@ -403,7 +422,8 @@ void sid_reset(void)
 {
     memset((char *)reg, 0, sizeof(reg));
     bank = 0;
-    if (term > 0)
+    vic_reset();
+    if (begun)
         term_reset();
     /* Laeuft auch beim Verlassen: hier weder warten noch error() */
     if (target == T_FILE && fp == NULL)

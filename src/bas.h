@@ -34,7 +34,7 @@
 
 typedef unsigned char UCH;
 
-#define BAS_VERSION "V1.6"
+#define BAS_VERSION "V1.7"
 
 #define LINE_SIZE   2400        /* Eingabezeile bzw. Zeile in Datei      */
 #define MAX_LINENO  63999L
@@ -257,6 +257,7 @@ extern void mem_ready(void);
 extern int  mem_peek(long a);
 extern void mem_poke(long a, int v);
 extern long mem_addr(double x);
+extern UCH *mem_block(int n);
 extern void mem_wait(long a, int mask, int flip);
 extern void scr_char(int c);
 extern void scr_newline(void);
@@ -284,6 +285,16 @@ extern void sid_flush(void);
 extern void sid_quiet(void);
 extern void sid_ready(void);
 extern void sid_reset(void);
+extern int  sid_term(void);
+
+/* ---- BASVIC.C ---- */
+extern int  vic_on;
+extern void vic_memory(void);
+extern void vic_flush(void);
+extern void vic_tick(void);
+extern int  vic_peek(long a);
+extern int  vic_poke(long a, int v);
+extern void vic_reset(void);
 
 /* ---- BASCPU.C ---- */
 extern void cpu_sys(long a);

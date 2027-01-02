@@ -1,4 +1,4 @@
-CBM BASIC 4.0 fuer VMS - V1.6
+CBM BASIC 4.0 fuer VMS - V1.7
 =============================
 Englische Fassung: README.TXT
 
@@ -121,6 +121,12 @@ TOENE: BANK 15 UND DER SID
   Als lesbarer Text gehen die Werte an das Ziel des
   logischen Namens CBM$SID, etwa TXA1: oder SID.LOG. Alles Weitere steht
   in SID_D.TXT. BANK als Variablenname, etwa BANK=5, geht weiterhin.
+
+SPRITES: BANK 15 UND DER VIC-II
+  Acht Sprites wie beim CBM 500: Register ab 55296, Spritezeiger ab 54264,
+  Muster im normalen Speicher. SIDTERM ab 0.18 zeigt sie im eigenen Fenster
+  (SIDTERMW.EXE). SPRITES.BAS ist ein Beispiel, alles Weitere steht in
+  SPRITES_D.TXT.
 
 DISKETTE: HEADER, COLLECT, BACKUP
   Diese drei Befehle fassen keine Datei an. HEADER verhaelt sich wie bei
@@ -257,6 +263,7 @@ BEISPIELE
   SILENT.BAS   Stille Nacht fuer den SID
   FROGS.BAS    Tin Frogs, eigenes Stueck mit Beat und Trommelsolos
   CHOIR.BAS    Drei animierte Froesche singen Tin Frogs a cappella
+  SPRITES.BAS  Ein Fisch trifft eine Qualle, mit Zusammenstoessen
   CHAT.BAS     Zwei Benutzer schreiben sich, auch zwischen zwei Knoten
   SCREEN.BAS   Ball im Schirmspeicher, Tastatur und SYS
 
@@ -275,3 +282,4 @@ QUELLEN
   BASMEM.C     Speicher, Schirmspeicher, PEEK, POKE, WAIT
   BASCPU.C     6502 fuer SYS und USR
   BASSID.C     BANK 15, SID-Register, CBM$SID
+  BASVIC.C     BANK 15, Sprites des VIC-II

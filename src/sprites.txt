@@ -1,0 +1,91 @@
+SPRITES.TXT - Sprites of the VIC-II in the window of SIDTERM
+============================================================
+A German version of this file is in SPRITES_D.TXT.
+
+WHAT YOU NEED
+  SIDTERM 0.18 or later in its own window (SIDTERMW.EXE, Windows), with the
+  emulation VT200. The console version of SIDTERM and other terminals show
+  no sprites; the program runs all the same, including collisions.
+  SPRITES.BAS is a ready-made example.
+
+IN BASIC
+  The sprites work as on the CBM 500, which had BASIC 4.0 and a VIC-II with
+  eight sprites. It is the chip of the C64, so books about the C64 apply;
+  only the addresses differ:
+
+                           CBM 500 and here     C64
+  Registers of the VIC-II  55296 ($D800)        53248
+  Sprite pointers 0 to 7   54264 to 54271       2040 to 2047
+
+  BANK 15                  switches PEEK, POKE and WAIT to this area
+  BANK 0                   back to the normal memory. BANK 0 applies at the
+                           start and after RUN
+
+  A small program:
+  10 FOR I=832 TO 894:POKE I,255:NEXT    pattern 13 = 832/64
+  20 BANK 15:V=55296
+  30 POKE 54264,13                       sprite 0 shows pattern 13
+  40 POKE V+39,7                         yellow
+  50 POKE V,100:POKE V+1,100             position
+  60 POKE V+21,1                         switch sprite 0 on
+
+PATTERNS
+  A pattern has 21 lines of 3 bytes, 63 bytes in all, in the normal memory
+  (BANK 0) at an address divisible by 64. The sprite pointer is the address
+  divided by 64, 0 to 255, so patterns lie below 16384.
+  Free are 704 (pointer 11), 832 (13), 896 (14) and 960 (15). If you need
+  more, take addresses behind your program, for example from 12288 (192) on.
+  The program itself starts at 1025, PEEK(42)+256*PEEK(43) is its end.
+  A change of the pattern is visible at once.
+
+REGISTERS, V=55296
+  V+0, V+1     X and Y of sprite 0, V+2 and V+3 of sprite 1, and so on
+  V+16         bit 8 of X, one bit for each sprite
+  V+21         sprite on
+  V+23, V+29   double height, double width
+  V+27         1 = sprite behind the text
+  V+28         multicolour: pairs of bits, 01 = V+37, 10 = own colour,
+               11 = V+38
+  V+37, V+38   the two common colours
+  V+39 to V+46 colours of sprites 0 to 7
+  V+30         collision of sprites with each other, one bit per sprite
+  V+31         collision of sprites with text
+               Both remember collisions until they are read.
+  V+17, V+18   raster line, runs through all values when you read it
+  The other registers only keep their value.
+  Colours: 0 black, 1 white, 2 red, 3 cyan, 4 purple, 5 green, 6 blue,
+  7 yellow, 8 orange, 9 brown, 10 light red, 11 dark grey, 12 grey,
+  13 light green, 14 light blue, 15 light grey
+  All registers start at 0, colours too, and black cannot be seen on black.
+
+POSITION
+  As on the C64, X=24 and Y=50 is the top left corner, and 320 by 200 dots
+  are visible. They cover the 80 columns and 25 lines of text: a character
+  is 4 dots wide and 8 high. Begin with PRINT CHR$(147), then lines and
+  sprites match. With 24 lines on the terminal the last 8 dots are missing.
+
+DIFFERENCES TO THE CBM 500
+  - There the VIC-II reads pointers and patterns from RAM only after it has
+    been switched over in the chip at 56832. Here that is not necessary.
+  - In a collision with text every character that is not blank counts as a
+    full cell, because BASIC does not know the font of your window.
+  - Collisions are worked out from your first PEEK of V+30 or V+31 on.
+  - There are no raster interrupts. SYS does not reach the VIC-II.
+  - The picture is updated at most 50 times per second.
+  Sprites stay when a program ends, as on the CBM. POKE V+21,0 switches
+  them off; NEW, SYS 64790 and leaving BASIC do it, too.
+  CBM$SID_TERM, see SID.TXT, applies to sprites as well.
+
+PROTOCOL
+  For programs in other languages. Without the spaces:
+  ESC _ V @ TIME DATA ESC \
+  ESC _ V R ESC \          all sprites off, everything 0
+  TIME   Milliseconds modulo 65536, four hex digits, the same clock as for
+         sound. It must not run backwards.
+  DATA   any number of these groups, upper case hex digits:
+         RRVV              register RR (00 to 2E) = VV
+         PnBB              sprite n shows pattern BB
+         MBB + 126 digits  pattern BB, 63 bytes
+  At most 590 characters per sequence. Use one QIO for each sequence, with
+  IO$_WRITEVBLK and IO$M_NOFORMAT, and after it IO$_SENSEMODE with
+  IO$M_TYPEAHDCNT, or VMS holds it back.

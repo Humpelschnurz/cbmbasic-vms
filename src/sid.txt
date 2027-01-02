@@ -10,10 +10,10 @@ IN BASIC
   BANK 0                   back to the memory of the CBM 8032
 
   BANK 0 applies at the start and after RUN, NEW or SYS 64790. Banks 0 to
-  14 are all the same memory. Bank 15 contains only the SID at 55808
-  ($DA00): registers 0 to 24 read as 0, 55835 as a random number,
-  everything else as 255. SYS always works with the memory of the CBM
-  8032 and does not reach the SID.
+  14 are all the same memory. Bank 15 contains the SID at 55808 ($DA00)
+  and the VIC-II, see SPRITES.TXT. SID registers 0 to 24 read as 0, 55835
+  as a random number, everything else as 255. SYS always works
+  with the memory of the CBM 8032 and does not reach the SID.
 
 SOUND ON THE TERMINAL (SIDTERM)
   SIDTERM plays the sound itself. It gets the values as an invisible

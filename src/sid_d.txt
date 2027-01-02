@@ -9,10 +9,10 @@ IM BASIC
   BANK 0                   zurueck zum Speicher des CBM 8032
 
   Beim Start und nach RUN, NEW oder SYS 64790 gilt BANK 0. Die Banken 0
-  bis 14 sind alle derselbe Speicher. In Bank 15 gibt es nur den SID ab
-  55808 ($DA00): Die Register 0 bis 24 liefern beim Lesen 0, 55835 eine
-  Zufallszahl, alles andere 255. SYS arbeitet immer mit dem Speicher des
-  CBM 8032 und erreicht den SID nicht.
+  bis 14 sind alle derselbe Speicher. In Bank 15 gibt es den SID ab 55808
+  ($DA00) und den VIC-II, siehe SPRITES_D.TXT. Die SID-Register 0 bis 24
+  liefern beim Lesen 0, 55835 eine Zufallszahl, alles andere 255. SYS
+  arbeitet immer mit dem Speicher des CBM 8032 und erreicht den SID nicht.
 
 TON AM TERMINAL (SIDTERM)
   SIDTERM spielt den Ton selbst. Es bekommt die Werte als unsichtbare

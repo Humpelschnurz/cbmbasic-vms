@@ -1,4 +1,4 @@
-CBM BASIC 4.0 for VMS - V1.6
+CBM BASIC 4.0 for VMS - V1.7
 ============================
 
 A Commodore BASIC 4.0 interpreter for VMS on VAX, written in C.
@@ -72,6 +72,12 @@ SOUND: BANK 15 AND THE SID
   The values can also go to a serial line or a file as readable text, see
   the logical name CBM$SID in SID.TXT. BANK still works as a variable
   name, for example BANK=5.
+
+SPRITES: BANK 15 AND THE VIC-II
+  Eight sprites as on the CBM 500: registers from 55296, sprite pointers
+  from 54264, patterns in the normal memory. SIDTERM 0.18 or later shows
+  them in its own window (SIDTERMW.EXE). SPRITES.BAS is an example,
+  everything else is in SPRITES.TXT.
 
 SCREEN EDITOR
   As on the CBM, RETURN reads the line the cursor is on. LIST a program,
@@ -269,6 +275,7 @@ EXAMPLES
   SILENT.BAS   Silent Night for the SID
   FROGS.BAS    Tin Frogs, an original piece with beat and drum solos
   CHOIR.BAS    Three animated frogs sing Tin Frogs a cappella
+  SPRITES.BAS  A fish meets a jellyfish, with collisions
   CHAT.BAS     Two users type to each other, also between two nodes
   SCREEN.BAS   Ball in screen memory, keyboard and SYS
 
@@ -287,3 +294,4 @@ SOURCES (comments are in German)
   BASMEM.C     Memory, screen memory, PEEK, POKE, WAIT
   BASCPU.C     6502 for SYS and USR
   BASSID.C     BANK 15, SID registers, CBM$SID
+  BASVIC.C     BANK 15, sprites of the VIC-II

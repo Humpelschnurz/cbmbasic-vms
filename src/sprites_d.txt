@@ -1,0 +1,81 @@
+SPRITES_D.TXT - Sprites des VIC-II im Fenster von SIDTERM
+=========================================================
+
+WAS MAN BRAUCHT
+  SIDTERM ab 0.18 im eigenen Fenster (SIDTERMW.EXE, Windows), eingestellt
+  auf VT200. SIDTERM in der Konsole und andere Terminals zeigen keine
+  Sprites; das Programm laeuft trotzdem, auch mit Zusammenstoessen.
+  SPRITES.BAS ist ein fertiges Beispiel.
+
+IM BASIC
+  Die Sprites gehen wie beim CBM 500, der BASIC 4.0 und einen VIC-II mit
+  acht Sprites hatte. Es ist der Chip des C64, Buecher zum C64 gelten also
+  auch hier, nur die Adressen sind andere:
+
+                           CBM 500 und hier     C64
+  Register des VIC-II      55296 ($D800)        53248
+  Spritezeiger 0 bis 7     54264 bis 54271      2040 bis 2047
+
+  BANK 15                  schaltet PEEK, POKE und WAIT auf diesen Bereich
+  BANK 0                   zurueck zum normalen Speicher. Gilt beim Start
+                           und nach RUN
+
+  Ein kleines Programm:
+  10 FOR I=832 TO 894:POKE I,255:NEXT    Muster 13 = 832/64
+  20 BANK 15:V=55296
+  30 POKE 54264,13                       Sprite 0 zeigt Muster 13
+  40 POKE V+39,7                         gelb
+  50 POKE V,100:POKE V+1,100             Position
+  60 POKE V+21,1                         Sprite 0 einschalten
+
+MUSTER
+  Ein Muster hat 21 Zeilen zu 3 Byte, zusammen 63 Byte, im normalen
+  Speicher (BANK 0) ab einer durch 64 teilbaren Adresse. Der Spritezeiger
+  ist die Adresse geteilt durch 64, 0 bis 255, Muster liegen also unter
+  16384.
+  Frei sind 704 (Zeiger 11), 832 (13), 896 (14) und 960 (15). Wer mehr
+  braucht, nimmt Adressen hinter dem Programm, etwa ab 12288 (192). Das
+  Programm beginnt bei 1025, PEEK(42)+256*PEEK(43) ist sein Ende.
+  Eine Aenderung am Muster ist sofort zu sehen.
+
+REGISTER, V=55296
+  V+0, V+1     X und Y von Sprite 0, V+2 und V+3 von Sprite 1 und so fort
+  V+16         Bit 8 von X, je Sprite ein Bit
+  V+21         Sprite an
+  V+23, V+29   doppelt hoch, doppelt breit
+  V+27         1 = Sprite hinter dem Text
+  V+28         mehrfarbig: Bitpaare, 01 = V+37, 10 = eigene Farbe,
+               11 = V+38
+  V+37, V+38   die beiden gemeinsamen Farben
+  V+39 bis V+46 Farben der Sprites 0 bis 7
+  V+30         Zusammenstoss von Sprites miteinander, je Sprite ein Bit
+  V+31         Zusammenstoss von Sprites mit Text
+               Beide merken sich Zusammenstoesse, bis man sie liest.
+  V+17, V+18   Rasterzeile, durchlaeuft beim Lesen alle Werte
+  Die uebrigen Register merken sich nur ihren Wert.
+  Farben: 0 schwarz, 1 weiss, 2 rot, 3 tuerkis, 4 violett, 5 gruen, 6 blau,
+  7 gelb, 8 orange, 9 braun, 10 hellrot, 11 dunkelgrau, 12 grau,
+  13 hellgruen, 14 hellblau, 15 hellgrau
+  Alle Register beginnen bei 0, auch die Farben, und Schwarz sieht man auf
+  Schwarz nicht.
+
+POSITION
+  Wie beim C64 ist X=24 und Y=50 die linke obere Ecke, zu sehen sind 320
+  mal 200 Punkte. Sie decken die 80 Spalten und 25 Zeilen des Textes: ein
+  Zeichen ist 4 Punkte breit und 8 hoch. Mit PRINT CHR$(147) anfangen, dann
+  passen Zeilen und Sprites zusammen. Hat das Terminal 24 Zeilen, fehlen
+  die untersten 8 Punkte.
+
+UNTERSCHIEDE ZUM CBM 500
+  - Dort liest der VIC-II Zeiger und Muster erst aus dem RAM, wenn man ihn
+    im Baustein ab 56832 umschaltet. Hier ist das nicht noetig.
+  - Beim Zusammenstoss mit Text zaehlt jedes nicht leere Zeichen als volle
+    Stelle, denn BASIC kennt die Schrift des Fensters nicht.
+  - Zusammenstoesse werden ab dem ersten PEEK auf V+30 oder V+31 berechnet.
+  - Rasterinterrupts gibt es nicht. SYS erreicht den VIC-II nicht.
+  - Das Bild aendert sich hoechstens 50-mal in der Sekunde.
+  Wie beim CBM bleiben Sprites stehen, wenn ein Programm endet. POKE V+21,0
+  schaltet sie aus, auch NEW, SYS 64790 und das Verlassen von BASIC.
+  CBM$SID_TERM, siehe SID_D.TXT, gilt auch fuer Sprites.
+
+  Das Protokoll fuer eigene Programme steht in SPRITES.TXT.

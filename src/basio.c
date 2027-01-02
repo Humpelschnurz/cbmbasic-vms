@@ -268,6 +268,8 @@ static void out_write(void)
 {
     poked = 0;
     sid_flush();                /* Ton und Text in ihrer Reihenfolge */
+    if (olen > 0)
+        vic_flush();
 #ifdef ON_VMS
     if (out_chan != 0) {
         if (olen > 0)
@@ -500,6 +502,7 @@ void out_tick(void)
     double now;
 
     sid_tick();
+    vic_tick();
     if (!is_term)
         return;
     cursor(0);
@@ -597,6 +600,7 @@ void short_wait(void)
 {
     float sec;
 
+    vic_tick();
     sec = 0.02;
     (void)lib$wait(&sec);
 }
@@ -624,6 +628,7 @@ void short_wait(void)
 {
     struct timeval tv;
 
+    vic_tick();
     tv.tv_sec = 0;
     tv.tv_usec = 20000;
     (void)select(0, NULL, NULL, NULL, &tv);
@@ -964,6 +969,7 @@ static int edit_line(char *buf)
     if (to != NULL)
         redir = NULL;
     n = -1;
+    vic_flush();
     cursor(1);
     out_fresh();
     scr_edit(1);
